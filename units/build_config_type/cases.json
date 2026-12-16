@@ -1,0 +1,345 @@
+{
+  "unit": "build_config_type",
+  "spec_version": "v3.0",
+  "target_module": "zhiyimap/types/build_config_type.py",
+  "properties": [
+    {
+      "id": "PROP-BC-01",
+      "description": "Serialized compact UTF-8 JSON of pack is always <= 4096 bytes and detected_systems, sample_dependencies, and sample_entrypoints each have <= 10 sorted unique items."
+    },
+    {
+      "id": "PROP-BC-02",
+      "description": "Every fact_id equals hashlib.sha1(f\"{data['kind']}|{data['path']}|{data.get('name', '')}\".encode('utf-8')).hexdigest()[:12], is 12 lowercase hex chars, and contains no ':' character."
+    },
+    {
+      "id": "PROP-BC-03",
+      "description": "facts are strictly sorted ascending by (data['kind'], data['path'], data.get('name', '')), unchecked is sorted ascending by (item, reason), and files_envelope is never mutated."
+    }
+  ],
+  "cases": [
+    {
+      "id": "BC-01-empty-files-envelope",
+      "spec_refs": ["SPEC-BC-01", "SPEC-BC-04"],
+      "function": "collect_build_config",
+      "description": "Empty files_envelope returns canonical v3 envelope with exact 6 keys, type='build_config', provider='stdlib:tomllib+json', status='ok', empty facts/unchecked, and zeroed pack totals.",
+      "setup": {
+        "files": {}
+      },
+      "expect": {
+        "exact_envelope_keys": ["type", "status", "provider", "unchecked", "pack", "facts"],
+        "type": "build_config",
+        "status": "ok",
+        "provider": "stdlib:tomllib+json",
+        "unchecked": [],
+        "facts": [],
+        "pack": {
+          "detected_systems": [],
+          "manifests_count": 0,
+          "dependencies_count": 0,
+          "entrypoints_count": 0,
+          "sample_dependencies": [],
+          "sample_entrypoints": []
+        }
+      }
+    },
+    {
+      "id": "BC-02-readonly-no-walk-no-mutation",
+      "spec_refs": ["SPEC-BC-01"],
+      "function": "collect_build_config",
+      "description": "Consumes files_envelope read-only without re-walking filesystem (unlisted pyproject.toml on disk is ignored) and without mutating files_envelope.",
+      "setup": {
+        "files_on_disk": {
+          "listed/pyproject.toml": "[project]\nname = 'listed'\nversion = '0.1.0'\n",
+          "unlisted/pyproject.toml": "[project]\nname = 'unlisted'\nversion = '9.9.9'\n"
+        },
+        "files_envelope_paths": ["listed/pyproject.toml"]
+      },
+      "expect": {
+        "status": "ok",
+        "files_envelope_unchanged": true,
+        "manifest_names": ["listed"],
+        "pack_totals": {
+          "manifests_count": 1,
+          "dependencies_count": 0,
+          "entrypoints_count": 0
+        }
+      }
+    },
+    {
+      "id": "BC-03-pyproject-toml-extraction",
+      "spec_refs": ["SPEC-BC-02", "SPEC-BC-04"],
+      "function": "collect_build_config",
+      "description": "Parses pyproject.toml via tomllib.loads emitting manifest (system='python', name, version, build_backend), dependency facts for project.dependencies and project.optional-dependencies, and entrypoint facts for project.scripts.",
+      "setup": {
+        "files": {
+          "pyproject.toml": "[build-system]\nbuild-backend = 'setuptools.build_meta'\n\n[project]\nname = 'demo'\nversion = '1.2.3'\ndependencies = ['requests>=2.31', 'click']\n\n[project.optional-dependencies]\ndev = ['pytest>=8.0']\n\n[project.scripts]\ndemo-cli = 'demo.cli:main'\n"
+        }
+      },
+      "expect": {
+        "status": "ok",
+        "unchecked": [],
+        "fact_id_no_colon": true,
+        "manifest": {
+          "kind": "manifest",
+          "path": "pyproject.toml",
+          "name": "demo",
+          "system": "python",
+          "version": "1.2.3",
+          "build_backend": "setuptools.build_meta"
+        },
+        "dependency_names_sorted": ["click", "pytest", "requests"],
+        "entrypoint_names_sorted": ["demo-cli"],
+        "pack": {
+          "detected_systems": ["python"],
+          "manifests_count": 1,
+          "dependencies_count": 3,
+          "entrypoints_count": 1,
+          "sample_dependencies": ["click", "pytest", "requests"],
+          "sample_entrypoints": ["demo-cli"]
+        }
+      }
+    },
+    {
+      "id": "BC-04-package-json-extraction",
+      "spec_refs": ["SPEC-BC-02", "SPEC-BC-04"],
+      "function": "collect_build_config",
+      "description": "Parses package.json via json.loads emitting manifest (system='node', name, version), dependency facts for dependencies and devDependencies, and entrypoint facts for bin entries (both dict and string forms).",
+      "setup": {
+        "files": {
+          "web/package.json": "{\"name\": \"web-app\", \"version\": \"2.0.0\", \"dependencies\": {\"react\": \"^18.0.0\"}, \"devDependencies\": {\"vitest\": \"^1.0.0\"}, \"bin\": {\"web-cli\": \"./bin/cli.js\"}}",
+          "tool/package.json": "{\"name\": \"solo-tool\", \"version\": \"0.5.0\", \"bin\": \"./index.js\"}"
+        }
+      },
+      "expect": {
+        "status": "ok",
+        "unchecked": [],
+        "dependency_names_sorted": ["react", "vitest"],
+        "entrypoint_names_sorted": ["solo-tool", "web-cli"],
+        "pack": {
+          "detected_systems": ["node"],
+          "manifests_count": 2,
+          "dependencies_count": 2,
+          "entrypoints_count": 2,
+          "sample_dependencies": ["react", "vitest"],
+          "sample_entrypoints": ["solo-tool", "web-cli"]
+        }
+      }
+    },
+    {
+      "id": "BC-05-cargo-toml-extraction",
+      "spec_refs": ["SPEC-BC-02", "SPEC-BC-04"],
+      "function": "collect_build_config",
+      "description": "Parses Cargo.toml via tomllib.loads emitting manifest (system='rust', name, version) and dependency facts for dependencies and dev-dependencies.",
+      "setup": {
+        "files": {
+          "Cargo.toml": "[package]\nname = 'zhiyilink'\nversion = '0.3.0'\n\n[dependencies]\nserde = '1.0'\n\n[dev-dependencies]\ninsta = '1.34'\n"
+        }
+      },
+      "expect": {
+        "status": "ok",
+        "unchecked": [],
+        "manifest": {
+          "kind": "manifest",
+          "path": "Cargo.toml",
+          "name": "zhiyilink",
+          "system": "rust",
+          "version": "0.3.0"
+        },
+        "dependency_names_sorted": ["insta", "serde"],
+        "pack": {
+          "detected_systems": ["rust"],
+          "manifests_count": 1,
+          "dependencies_count": 2,
+          "entrypoints_count": 0,
+          "sample_dependencies": ["insta", "serde"],
+          "sample_entrypoints": []
+        }
+      }
+    },
+    {
+      "id": "BC-06-python-main-entrypoint",
+      "spec_refs": ["SPEC-BC-02", "SPEC-BC-04"],
+      "function": "collect_build_config",
+      "description": "Records non-symlink __main__.py files as entrypoint facts with entrypoint_kind='python_main'.",
+      "setup": {
+        "files": {
+          "zhiyimap/__main__.py": "from zhiyimap.cli import main\nmain()\n"
+        }
+      },
+      "expect": {
+        "status": "ok",
+        "unchecked": [],
+        "entrypoint": {
+          "kind": "entrypoint",
+          "path": "zhiyimap/__main__.py",
+          "name": "zhiyimap/__main__.py",
+          "system": "python",
+          "entrypoint_kind": "python_main"
+        },
+        "pack": {
+          "detected_systems": ["python"],
+          "manifests_count": 0,
+          "dependencies_count": 0,
+          "entrypoints_count": 1,
+          "sample_dependencies": [],
+          "sample_entrypoints": ["zhiyimap/__main__.py"]
+        }
+      }
+    },
+    {
+      "id": "BC-07-symlinks-and-unrelated-files-skipped",
+      "spec_refs": ["SPEC-BC-02", "SPEC-BC-03"],
+      "function": "collect_build_config",
+      "description": "Symlink entries (even pyproject.toml, Makefile, or __main__.py) and unrelated non-build files are skipped without reading or recording in unchecked.",
+      "setup": {
+        "files": {
+          "README.md": "# docs\n",
+          "src/app.py": "print('hi')\n"
+        },
+        "symlink_entries": [
+          {"path": "pyproject.toml", "ext": ".toml", "is_symlink": true},
+          {"path": "Makefile", "ext": "", "is_symlink": true},
+          {"path": "pkg/__main__.py", "ext": ".py", "is_symlink": true}
+        ]
+      },
+      "expect": {
+        "status": "ok",
+        "unchecked": [],
+        "facts": []
+      }
+    },
+    {
+      "id": "BC-08-unstructured-build-files-disclosed-partial",
+      "spec_refs": ["SPEC-BC-03", "SPEC-BC-04"],
+      "function": "collect_build_config",
+      "description": "Unstructured build files (CMakeLists.txt, Makefile, go.mod, build.gradle, pom.xml, project.godot, setup.cfg, .csproj, .sln, .uproject) emit build_file facts and unchecked entries with reason 'no_build_parser:<system>' without regex parsing; alongside a valid manifest status is 'partial'.",
+      "setup": {
+        "files": {
+          "pyproject.toml": "[project]\nname = 'hybrid'\nversion = '0.1.0'\n",
+          "CMakeLists.txt": "project(native)\n",
+          "Makefile": "all:\n\techo hi\n",
+          "go.mod": "module example.com/app\n",
+          "game/project.godot": "config_version=5\n",
+          "dotnet/App.csproj": "<Project></Project>\n"
+        }
+      },
+      "expect": {
+        "status": "partial",
+        "unchecked_ordered": [
+          {"item": "CMakeLists.txt", "reason": "no_build_parser:cmake"},
+          {"item": "Makefile", "reason": "no_build_parser:make"},
+          {"item": "dotnet/App.csproj", "reason": "no_build_parser:dotnet"},
+          {"item": "game/project.godot", "reason": "no_build_parser:godot"},
+          {"item": "go.mod", "reason": "no_build_parser:go"}
+        ],
+        "build_file_facts_count": 5,
+        "pack_totals": {
+          "manifests_count": 1,
+          "dependencies_count": 0,
+          "entrypoints_count": 0
+        }
+      }
+    },
+    {
+      "id": "BC-09-unstructured-only-unavailable",
+      "spec_refs": ["SPEC-BC-03"],
+      "function": "collect_build_config",
+      "description": "Repo containing only unstructured build files (zero parsed manifests/entrypoints and non-empty unchecked) sets status='unavailable'.",
+      "setup": {
+        "files": {
+          "CMakeLists.txt": "cmake_minimum_required(VERSION 3.20)\n",
+          "GNUmakefile": "build:\n\ttrue\n"
+        }
+      },
+      "expect": {
+        "status": "unavailable",
+        "unchecked_ordered": [
+          {"item": "CMakeLists.txt", "reason": "no_build_parser:cmake"},
+          {"item": "GNUmakefile", "reason": "no_build_parser:make"}
+        ],
+        "pack_detected_systems": ["cmake", "make"],
+        "pack_totals": {
+          "manifests_count": 0,
+          "dependencies_count": 0,
+          "entrypoints_count": 0
+        }
+      }
+    },
+    {
+      "id": "BC-10-malformed-and-unreadable-manifests",
+      "spec_refs": ["SPEC-BC-03"],
+      "function": "collect_build_config",
+      "description": "Malformed TOML, malformed or non-dict JSON, and missing/unreadable manifests record errors in unchecked without crashing; status is 'unavailable' when zero succeed and 'partial' when another manifest or __main__.py succeeds.",
+      "setup": {
+        "files_on_disk": {
+          "pyproject.toml": "[project\nbroken = true\n",
+          "package.json": "[1, 2, 3]",
+          "Cargo.toml": "not valid toml ==="
+        },
+        "files_envelope_paths": ["pyproject.toml", "package.json", "Cargo.toml", "missing/package.json"]
+      },
+      "expect": {
+        "status": "unavailable",
+        "facts": [],
+        "unchecked_items_ordered": ["Cargo.toml", "missing/package.json", "package.json", "pyproject.toml"]
+      }
+    },
+    {
+      "id": "BC-11-pack-top-k-cap-and-exact-totals",
+      "spec_refs": ["SPEC-BC-04"],
+      "function": "collect_build_config",
+      "description": "When >10 dependencies and >10 entrypoints exist, sample_dependencies and sample_entrypoints are each capped at 10 sorted unique items while manifests_count, dependencies_count, and entrypoints_count preserve exact totals.",
+      "setup": {
+        "generated": "pyproject.toml declaring 15 distinct dependencies and 12 console scripts."
+      },
+      "expect": {
+        "status": "ok",
+        "pack_max_list_len": 10,
+        "pack_max_bytes": 4096,
+        "pack_totals": {
+          "manifests_count": 1,
+          "dependencies_count": 15,
+          "entrypoints_count": 12
+        }
+      }
+    },
+    {
+      "id": "BC-12-pack-byte-budget-deterministic-backoff",
+      "spec_refs": ["SPEC-BC-04"],
+      "function": "collect_build_config",
+      "description": "Long dependency names and entrypoint names that would exceed 4096 bytes compact UTF-8 JSON trigger deterministic tail backoff on sample_dependencies first, then sample_entrypoints, then detected_systems, while preserving exact totals.",
+      "setup": {
+        "generated": "pyproject.toml with 10 ~450-byte dependency names and 10 ~200-byte script names so untrimmed pack exceeds 4096 bytes."
+      },
+      "expect": {
+        "status": "ok",
+        "pack_max_bytes": 4096,
+        "sample_dependencies_trimmed_before_sample_entrypoints": true,
+        "exact_totals_preserved": true
+      }
+    },
+    {
+      "id": "BC-13-invalid-repo-root-raises",
+      "spec_refs": ["SPEC-BC-01"],
+      "function": "collect_build_config",
+      "description": "Missing, empty, or non-directory repo_root raises ValueError.",
+      "kwargs": {
+        "repo_root": "/nonexistent/path/for/zhiyimap_bc_13"
+      },
+      "raises": "ValueError"
+    },
+    {
+      "id": "BC-14-invalid-files-envelope-raises",
+      "spec_refs": ["SPEC-BC-01"],
+      "function": "collect_build_config",
+      "description": "Non-dict files_envelope, wrong type (type != 'files'), non-list facts, or malformed fact entry raises ValueError.",
+      "kwargs": {
+        "files_envelope": {
+          "type": "symbols",
+          "facts": []
+        }
+      },
+      "raises": "ValueError"
+    }
+  ]
+}

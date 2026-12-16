@@ -12,3 +12,5 @@ build/
 catalog.json
 *.catalog.json
 .DS_Store
+
+.zhiyi/events.jsonl

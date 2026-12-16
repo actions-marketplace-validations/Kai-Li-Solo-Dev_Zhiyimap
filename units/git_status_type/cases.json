@@ -1,0 +1,300 @@
+{
+  "unit": "git_status_type",
+  "spec_version": "v3.0",
+  "target_module": "zhiyimap/types/git_status_type.py",
+  "properties": [
+    {
+      "id": "PROP-GS-01",
+      "description": "Serialized compact UTF-8 JSON of pack is always <= 4096 bytes and sample_paths has <= 10 unique sorted POSIX paths."
+    },
+    {
+      "id": "PROP-GS-02",
+      "description": "Every fact_id equals hashlib.sha1(f\"{data['xy']}:{data['path']}\".encode('utf-8')).hexdigest()[:12], is 12 lowercase hex chars, and contains no ':' character."
+    },
+    {
+      "id": "PROP-GS-03",
+      "description": "facts are strictly sorted ascending by (data['path'], data['xy']) and source_ref always equals data['path']."
+    }
+  ],
+  "cases": [
+    {
+      "id": "GS-01-invalid-repo-root-missing",
+      "spec_refs": ["SPEC-GS-01"],
+      "function": "collect_git_status",
+      "description": "Non-existent repo_root path raises ValueError.",
+      "kwargs": {
+        "repo_root": "/nonexistent/path/for/zhiyimap_gs_01"
+      },
+      "raises": "ValueError"
+    },
+    {
+      "id": "GS-02-invalid-repo-root-is-file",
+      "spec_refs": ["SPEC-GS-01"],
+      "function": "collect_git_status",
+      "description": "repo_root pointing to an existing regular file instead of a directory raises ValueError.",
+      "setup": {
+        "files": {
+          "not_a_dir.txt": "hello"
+        }
+      },
+      "kwargs": {
+        "repo_root": "<tmp>/not_a_dir.txt"
+      },
+      "raises": "ValueError"
+    },
+    {
+      "id": "GS-03-invalid-repo-root-empty-and-wrong-type",
+      "spec_refs": ["SPEC-GS-01"],
+      "function": "collect_git_status",
+      "description": "Empty/whitespace string or non-str/non-Path repo_root raises ValueError.",
+      "kwargs": {
+        "repo_root": "   "
+      },
+      "raises": "ValueError"
+    },
+    {
+      "id": "GS-04-unavailable-when-git-missing",
+      "spec_refs": ["SPEC-GS-01", "SPEC-GS-03"],
+      "function": "collect_git_status",
+      "description": "When shutil.which('git') returns None, returns status='unavailable', empty facts, zeroed pack, and non-empty unchecked entry without crashing.",
+      "setup": {
+        "monkeypatch": "shutil.which('git') -> None"
+      },
+      "kwargs": {},
+      "expect": {
+        "exact_envelope_keys": ["type", "status", "provider", "unchecked", "pack", "facts"],
+        "type": "git_status",
+        "status": "unavailable",
+        "provider": "git.cli",
+        "unchecked_non_empty": true,
+        "unchecked_item_keys": ["item", "reason"],
+        "facts": [],
+        "pack": {
+          "is_clean": false,
+          "total_entries": 0,
+          "staged_count": 0,
+          "modified_count": 0,
+          "untracked_count": 0,
+          "conflicted_count": 0,
+          "sample_paths": []
+        }
+      }
+    },
+    {
+      "id": "GS-05-unavailable-when-not-git-repo",
+      "spec_refs": ["SPEC-GS-01", "SPEC-GS-03"],
+      "function": "collect_git_status",
+      "description": "Existing directory outside any git work tree returns status='unavailable', empty facts, zeroed pack, and clear unchecked entry.",
+      "setup": {
+        "git_init": false,
+        "files": {
+          "plain.txt": "not a repo\n"
+        }
+      },
+      "kwargs": {},
+      "expect": {
+        "type": "git_status",
+        "status": "unavailable",
+        "provider": "git.cli",
+        "unchecked_non_empty": true,
+        "facts": [],
+        "pack": {
+          "is_clean": false,
+          "total_entries": 0,
+          "staged_count": 0,
+          "modified_count": 0,
+          "untracked_count": 0,
+          "conflicted_count": 0,
+          "sample_paths": []
+        }
+      }
+    },
+    {
+      "id": "GS-06-unavailable-on-subprocess-timeout-or-failure",
+      "spec_refs": ["SPEC-GS-01", "SPEC-GS-03"],
+      "function": "collect_git_status",
+      "description": "Subprocess TimeoutExpired, OSError, or non-zero git status exit code never crashes and returns status='unavailable' with unchecked reason and zeroed pack.",
+      "setup": {
+        "monkeypatch": "subprocess.run raises subprocess.TimeoutExpired or returns returncode=128"
+      },
+      "kwargs": {},
+      "expect": {
+        "type": "git_status",
+        "status": "unavailable",
+        "provider": "git.cli",
+        "unchecked_non_empty": true,
+        "facts": [],
+        "pack_total_entries": 0
+      }
+    },
+    {
+      "id": "GS-07-clean-git-repo",
+      "spec_refs": ["SPEC-GS-01", "SPEC-GS-02", "SPEC-GS-03"],
+      "function": "collect_git_status",
+      "description": "Clean committed git repository returns status='ok', empty unchecked, empty facts, is_clean=True, zero counts, and empty sample_paths.",
+      "setup": {
+        "git_init": true,
+        "committed_files": {
+          "README.md": "clean repo\n"
+        }
+      },
+      "kwargs": {},
+      "expect": {
+        "exact_envelope_keys": ["type", "status", "provider", "unchecked", "pack", "facts"],
+        "type": "git_status",
+        "status": "ok",
+        "provider": "git.cli",
+        "unchecked": [],
+        "facts": [],
+        "pack": {
+          "is_clean": true,
+          "total_entries": 0,
+          "staged_count": 0,
+          "modified_count": 0,
+          "untracked_count": 0,
+          "conflicted_count": 0,
+          "sample_paths": []
+        }
+      }
+    },
+    {
+      "id": "GS-08-staged-modified-dual-and-untracked-entries",
+      "spec_refs": ["SPEC-GS-02", "SPEC-GS-03"],
+      "function": "collect_git_status",
+      "description": "Parses staged ('A ', 'M '), modified (' M'), dual ('MM'), and untracked ('??') entries with exact boolean flags, sha1[:12] fact_ids, ascending (path, xy) order, and accurate pack counts.",
+      "setup": {
+        "git_init": true,
+        "committed_files": {
+          "a_staged.py": "v1\n",
+          "b_modified.py": "v1\n",
+          "c_dual.py": "v1\n"
+        },
+        "working_tree_ops": [
+          "modify and git add a_staged.py -> 'M '",
+          "modify b_modified.py -> ' M'",
+          "modify and git add c_dual.py, then modify again -> 'MM'",
+          "create new untracked file d_new/untracked.py -> '??'"
+        ]
+      },
+      "kwargs": {},
+      "expect": {
+        "status": "ok",
+        "fact_paths_ordered": ["a_staged.py", "b_modified.py", "c_dual.py", "d_new/untracked.py"],
+        "fact_id_formula": "hashlib.sha1(f'{xy}:{path}'.encode('utf-8')).hexdigest()[:12]",
+        "fact_id_no_colon": true,
+        "expected_flags": {
+          "a_staged.py": {"xy": "M ", "staged": true, "modified": false, "untracked": false, "conflicted": false},
+          "b_modified.py": {"xy": " M", "staged": false, "modified": true, "untracked": false, "conflicted": false},
+          "c_dual.py": {"xy": "MM", "staged": true, "modified": true, "untracked": false, "conflicted": false},
+          "d_new/untracked.py": {"xy": "??", "staged": false, "modified": false, "untracked": true, "conflicted": false}
+        },
+        "pack": {
+          "is_clean": false,
+          "total_entries": 4,
+          "staged_count": 2,
+          "modified_count": 2,
+          "untracked_count": 1,
+          "conflicted_count": 0,
+          "sample_paths": ["a_staged.py", "b_modified.py", "c_dual.py", "d_new/untracked.py"]
+        }
+      }
+    },
+    {
+      "id": "GS-09-renamed-and-special-char-paths-nul-delimited",
+      "spec_refs": ["SPEC-GS-02", "SPEC-GS-03"],
+      "function": "collect_git_status",
+      "description": "Porcelain v1 -z handles renamed files (consuming ORIG_PATH without emitting a phantom fact) and paths with spaces, quotes, or Unicode verbatim without regex guessing.",
+      "setup": {
+        "git_init": true,
+        "committed_files": {
+          "old name.txt": "content line 1\ncontent line 2\n"
+        },
+        "working_tree_ops": [
+          "git mv 'old name.txt' 'dir with spaces/new \"quoted\" name.txt' -> 'R ' + NUL + 'old name.txt'",
+          "create untracked file 'notes/café file.md' -> '??'"
+        ]
+      },
+      "kwargs": {},
+      "expect": {
+        "status": "ok",
+        "fact_paths_ordered": ["dir with spaces/new \"quoted\" name.txt", "notes/café file.md"],
+        "orig_path_not_emitted": "old name.txt",
+        "expected_flags": {
+          "dir with spaces/new \"quoted\" name.txt": {"xy": "R ", "staged": true, "modified": false, "untracked": false, "conflicted": false},
+          "notes/café file.md": {"xy": "??", "staged": false, "modified": false, "untracked": true, "conflicted": false}
+        },
+        "pack_totals": {
+          "is_clean": false,
+          "total_entries": 2,
+          "staged_count": 1,
+          "untracked_count": 1
+        }
+      }
+    },
+    {
+      "id": "GS-10-conflicted-entries",
+      "spec_refs": ["SPEC-GS-02", "SPEC-GS-03"],
+      "function": "collect_git_status",
+      "description": "Conflicted porcelain codes (DD, AU, UD, UA, DU, AA, UU) set conflicted=True and staged=False, modified=False, untracked=False, and increment conflicted_count.",
+      "setup": {
+        "porcelain_z_payload": "UU conflict_both.py\u0000AA conflict_added.py\u0000UD conflict_del.py\u0000"
+      },
+      "kwargs": {},
+      "expect": {
+        "status": "ok",
+        "fact_paths_ordered": ["conflict_added.py", "conflict_both.py", "conflict_del.py"],
+        "expected_flags": {
+          "conflict_added.py": {"xy": "AA", "staged": false, "modified": false, "untracked": false, "conflicted": true},
+          "conflict_both.py": {"xy": "UU", "staged": false, "modified": false, "untracked": false, "conflicted": true},
+          "conflict_del.py": {"xy": "UD", "staged": false, "modified": false, "untracked": false, "conflicted": true}
+        },
+        "pack_totals": {
+          "is_clean": false,
+          "total_entries": 3,
+          "staged_count": 0,
+          "modified_count": 0,
+          "untracked_count": 0,
+          "conflicted_count": 3
+        }
+      }
+    },
+    {
+      "id": "GS-11-pack-sample-paths-top-k-cap",
+      "spec_refs": ["SPEC-GS-03"],
+      "function": "collect_git_status",
+      "description": "When >10 dirty paths exist, sample_paths is capped at 10 ascending sorted unique POSIX paths while total_entries and flag counts reflect all entries.",
+      "setup": {
+        "generated": "15 untracked files f01.txt..f15.txt in a git repo"
+      },
+      "kwargs": {},
+      "expect": {
+        "status": "ok",
+        "pack_max_list_len": 10,
+        "pack_max_bytes": 4096,
+        "pack_totals": {
+          "is_clean": false,
+          "total_entries": 15,
+          "untracked_count": 15
+        },
+        "sample_paths_sorted_unique": true
+      }
+    },
+    {
+      "id": "GS-12-pack-byte-budget-deterministic-backoff",
+      "spec_refs": ["SPEC-GS-03"],
+      "function": "collect_git_status",
+      "description": "Long POSIX paths that push compact UTF-8 JSON pack over 4096 bytes trigger deterministic tail popping of sample_paths until serialized size <= 4096 bytes while preserving exact counts.",
+      "setup": {
+        "generated": "10 dirty paths each ~500 bytes long (via porcelain -z output or deep dirs) so un-trimmed sample_paths exceeds 4096 bytes."
+      },
+      "kwargs": {},
+      "expect": {
+        "status": "ok",
+        "pack_max_bytes": 4096,
+        "pack_max_list_len": 10,
+        "sample_paths_trimmed_from_tail": true,
+        "exact_totals_preserved": true
+      }
+    }
+  ]
+}

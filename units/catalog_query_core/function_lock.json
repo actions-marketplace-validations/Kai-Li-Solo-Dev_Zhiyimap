@@ -1,0 +1,142 @@
+[
+  {
+    "name": "list_packs",
+    "visibility": "public",
+    "cc": 2,
+    "nesting": 1,
+    "lines": 12
+  },
+  {
+    "name": "query_facts",
+    "visibility": "public",
+    "cc": 2,
+    "nesting": 1,
+    "lines": 24
+  },
+  {
+    "name": "find_importers",
+    "visibility": "public",
+    "cc": 5,
+    "nesting": 1,
+    "lines": 24
+  },
+  {
+    "name": "_validate_catalog",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 1,
+    "lines": 10
+  },
+  {
+    "name": "_validate_limit",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 1,
+    "lines": 5
+  },
+  {
+    "name": "_resolve_pack_order",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 1,
+    "lines": 12
+  },
+  {
+    "name": "_validate_unique_non_empty_strings",
+    "visibility": "helper",
+    "cc": 5,
+    "nesting": 2,
+    "lines": 12
+  },
+  {
+    "name": "_build_pack_entry",
+    "visibility": "helper",
+    "cc": 5,
+    "nesting": 1,
+    "lines": 16
+  },
+  {
+    "name": "_get_type_facts",
+    "visibility": "helper",
+    "cc": 6,
+    "nesting": 2,
+    "lines": 12
+  },
+  {
+    "name": "_validate_requested_types",
+    "visibility": "helper",
+    "cc": 5,
+    "nesting": 2,
+    "lines": 10
+  },
+  {
+    "name": "_dedupe_non_empty_strings",
+    "visibility": "helper",
+    "cc": 5,
+    "nesting": 2,
+    "lines": 12
+  },
+  {
+    "name": "_raise_unknown_type_error",
+    "visibility": "helper",
+    "cc": 2,
+    "nesting": 1,
+    "lines": 8
+  },
+  {
+    "name": "_normalize_posix_path",
+    "visibility": "helper",
+    "cc": 3,
+    "nesting": 1,
+    "lines": 8
+  },
+  {
+    "name": "_normalize_path_prefix",
+    "visibility": "helper",
+    "cc": 5,
+    "nesting": 1,
+    "lines": 10
+  },
+  {
+    "name": "_validate_query",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 1,
+    "lines": 6
+  },
+  {
+    "name": "_collect_type_matches",
+    "visibility": "helper",
+    "cc": 5,
+    "nesting": 1,
+    "lines": 12
+  },
+  {
+    "name": "_matches_path_prefix",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 1,
+    "lines": 8
+  },
+  {
+    "name": "_matches_query",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 1,
+    "lines": 10
+  },
+  {
+    "name": "_fact_imports_target",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 1,
+    "lines": 8
+  },
+  {
+    "name": "_tag_fact",
+    "visibility": "helper",
+    "cc": 1,
+    "nesting": 0,
+    "lines": 8
+  }
+]

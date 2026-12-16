@@ -1,0 +1,72 @@
+[
+  {
+    "name": "verify_citations",
+    "visibility": "public",
+    "cc": 3,
+    "nesting": 1,
+    "lines": 22
+  },
+  {
+    "name": "_build_fact_index",
+    "visibility": "helper",
+    "cc": 6,
+    "nesting": 2,
+    "lines": 16
+  },
+  {
+    "name": "_extract_type_fact_ids",
+    "visibility": "helper",
+    "cc": 6,
+    "nesting": 2,
+    "lines": 15
+  },
+  {
+    "name": "_validate_text",
+    "visibility": "helper",
+    "cc": 2,
+    "nesting": 1,
+    "lines": 5
+  },
+  {
+    "name": "_validate_min_citations",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 1,
+    "lines": 6
+  },
+  {
+    "name": "_strip_fenced_code_blocks",
+    "visibility": "helper",
+    "cc": 1,
+    "nesting": 0,
+    "lines": 4
+  },
+  {
+    "name": "_extract_citations",
+    "visibility": "helper",
+    "cc": 2,
+    "nesting": 1,
+    "lines": 5
+  },
+  {
+    "name": "_extract_malformed",
+    "visibility": "helper",
+    "cc": 2,
+    "nesting": 1,
+    "lines": 5
+  },
+  {
+    "name": "_partition_citations",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 2,
+    "lines": 15
+  },
+  {
+    "name": "_classify_citation",
+    "visibility": "helper",
+    "cc": 3,
+    "nesting": 1,
+    "lines": 8
+  }
+]

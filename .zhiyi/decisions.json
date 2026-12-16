@@ -1,0 +1,112 @@
+[
+  {
+    "id": "d_v3_type_roster",
+    "scope": "repo",
+    "topic": "Human confirmed 11 right-sized domain Types (>=9 floor, zhiyienv/zhiyilink granularity) for Zhiyimap v3.",
+    "fingerprint": "dc35d1cfd3ae4746",
+    "status": "confirmed",
+    "resolution": "Human confirmed 11 right-sized domain Types (>=9 floor, zhiyienv/zhiyilink granularity) for Zhiyimap v3.",
+    "actor": "human",
+    "round": 1
+  },
+  {
+    "id": "d_v3_top_down_reuse",
+    "scope": "repo",
+    "topic": "Human confirmed top-down DAG reuse: if a Type can use what is UP (files, compilers, external tools), it must not re-implement that function internally.",
+    "fingerprint": "e5a997c13f4e8d06",
+    "status": "confirmed",
+    "resolution": "Human confirmed top-down DAG reuse: if a Type can use what is UP (files, compilers, external tools), it must not re-implement that function internally.",
+    "actor": "human",
+    "round": 1
+  },
+  {
+    "id": "d_v3_verify_report",
+    "scope": "repo",
+    "topic": "Human confirmed keeping format-agnostic verify-report citation existence check in Zhiyimap v3.",
+    "fingerprint": "db3c97f2e443fc0a",
+    "status": "confirmed",
+    "resolution": "Human confirmed keeping format-agnostic verify-report citation existence check in Zhiyimap v3.",
+    "actor": "human",
+    "round": 1
+  },
+  {
+    "id": "d_v3_remove_decide_reconcile",
+    "scope": "repo",
+    "topic": "Human confirmed removing v2.x reconcile conclusion synthesis and decide/.intake-decisions.json from Zhiyimap v3.",
+    "fingerprint": "390e6588b803b46c",
+    "status": "confirmed",
+    "resolution": "Human confirmed removing v2.x reconcile conclusion synthesis and decide/.intake-decisions.json from Zhiyimap v3.",
+    "actor": "human",
+    "round": 1
+  },
+  {
+    "id": "d_v3_language_agnostic_providers",
+    "scope": "repo",
+    "topic": "Human confirmed decoupling Types from Python-only assumptions: consume already-provided upstream compilers/tools, broaden packaging to build_config, keep each Type small and focused, and support open extension slots.",
+    "fingerprint": "286c67014813ac02",
+    "status": "confirmed",
+    "resolution": "Human confirmed decoupling Types from Python-only assumptions: consume already-provided upstream compilers/tools, broaden packaging to build_config, keep each Type small and focused, and support open extension slots.",
+    "actor": "human",
+    "round": 1
+  },
+  {
+    "id": "d_v3_per_type_envelope",
+    "scope": "repo",
+    "topic": "Human confirmed self-contained per-Type output control ({type, status, provider, unchecked, facts}): each Type loads upstream inputs into itself and controls its own output separately for clean maintenance, AI diagnostics, and human root-cause visibility.",
+    "fingerprint": "ccf18635384b5b3b",
+    "status": "confirmed",
+    "resolution": "Human confirmed self-contained per-Type output control ({type, status, provider, unchecked, facts}): each Type loads upstream inputs into itself and controls its own output separately for clean maintenance, AI diagnostics, and human root-cause visibility.",
+    "actor": "human",
+    "round": 1
+  },
+  {
+    "id": "d_v3_packs_and_drill_up",
+    "scope": "repo",
+    "topic": "Human confirmed two-level downstream Collect: per-Type self-controlled Packs for wider-zone orientation + targeted get/search drill-up into specific upstream Types, paired with short focused Skills.",
+    "fingerprint": "281f3aa7e077c777",
+    "status": "confirmed",
+    "resolution": "Human confirmed two-level downstream Collect: per-Type self-controlled Packs for wider-zone orientation + targeted get/search drill-up into specific upstream Types, paired with short focused Skills.",
+    "actor": "human",
+    "round": 1
+  },
+  {
+    "id": "d_v3_bridge_fact_only",
+    "scope": "repo",
+    "topic": "Zhiyimap v3 (schema_version 3.0) provides checked_scope, unchecked_scope, and objective facts for Overall Auditor only, never rule blocker findings (zero overlap with Zhiyienv and Zhiyilink)",
+    "fingerprint": "c3ff3468c4d2f374",
+    "status": "confirmed",
+    "resolution": "Zhiyimap v3 (schema_version 3.0) provides checked_scope, unchecked_scope, and objective facts for Overall Auditor only, never rule blocker findings (zero overlap with Zhiyienv and Zhiyilink)",
+    "actor": "human",
+    "round": 1
+  },
+  {
+    "id": "d_v3_no_regex_guessing",
+    "scope": "repo",
+    "topic": "Only Python stdlib deterministic parsers or installed external providers are valid; missing providers must be disclosed in unchecked as partial/unavailable without ad-hoc regex parsers",
+    "fingerprint": "13440044bc6c4f72",
+    "status": "confirmed",
+    "resolution": "Only Python stdlib deterministic parsers or installed external providers are valid; missing providers must be disclosed in unchecked as partial/unavailable without ad-hoc regex parsers",
+    "actor": "human",
+    "round": 1
+  },
+  {
+    "id": "d_v3_pack_budget_fail_closed",
+    "scope": "repo",
+    "topic": "Each Type bounds list fields in pack to K <= 10 plus exact totals and serialized pack <= 4096 bytes (4 KB); catalog_collect_core validates fail-closed without silent truncation",
+    "fingerprint": "4477f26842544ef6",
+    "status": "confirmed",
+    "resolution": "Each Type bounds list fields in pack to K <= 10 plus exact totals and serialized pack <= 4096 bytes (4 KB); catalog_collect_core validates fail-closed without silent truncation",
+    "actor": "human",
+    "round": 1
+  },
+  {
+    "id": "d_v3_single_data_receiver",
+    "scope": "repo",
+    "topic": "Single top-level Data Receiver (intake_receiver_core + CLI ingest) above Types: Data In -> Separate into registered Type buckets -> Send Down.",
+    "fingerprint": "e2501553c2e0ebb9",
+    "status": "confirmed",
+    "resolution": "Single top-level Data Receiver (intake_receiver_core + CLI ingest) above Types: Data In -> Separate into registered Type buckets -> Send Down.",
+    "actor": "human",
+    "round": 1
+  }
+]

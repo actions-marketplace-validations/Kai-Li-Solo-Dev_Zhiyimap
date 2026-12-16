@@ -1,0 +1,135 @@
+[
+  {
+    "name": "collect_specs",
+    "visibility": "public",
+    "cc": 3,
+    "nesting": 1,
+    "lines": 24
+  },
+  {
+    "name": "_resolve_repo_root",
+    "visibility": "helper",
+    "cc": 5,
+    "nesting": 1,
+    "lines": 12
+  },
+  {
+    "name": "_validate_files_envelope",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 1,
+    "lines": 11
+  },
+  {
+    "name": "_extract_file_entry",
+    "visibility": "helper",
+    "cc": 5,
+    "nesting": 1,
+    "lines": 14
+  },
+  {
+    "name": "_classify_unit_path",
+    "visibility": "helper",
+    "cc": 6,
+    "nesting": 1,
+    "lines": 10
+  },
+  {
+    "name": "_classify_spec_path",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 1,
+    "lines": 7
+  },
+  {
+    "name": "_compute_fact_id",
+    "visibility": "helper",
+    "cc": 1,
+    "nesting": 0,
+    "lines": 4
+  },
+  {
+    "name": "_extract_markdown_ids",
+    "visibility": "helper",
+    "cc": 3,
+    "nesting": 2,
+    "lines": 7
+  },
+  {
+    "name": "_extract_case_ids",
+    "visibility": "helper",
+    "cc": 5,
+    "nesting": 2,
+    "lines": 8
+  },
+  {
+    "name": "_extract_acceptance_ids",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 1,
+    "lines": 12
+  },
+  {
+    "name": "_make_spec_file_fact",
+    "visibility": "helper",
+    "cc": 1,
+    "nesting": 0,
+    "lines": 11
+  },
+  {
+    "name": "_make_spec_id_fact",
+    "visibility": "helper",
+    "cc": 1,
+    "nesting": 0,
+    "lines": 12
+  },
+  {
+    "name": "_fact_sort_key",
+    "visibility": "helper",
+    "cc": 1,
+    "nesting": 0,
+    "lines": 9
+  },
+  {
+    "name": "_parse_spec_file",
+    "visibility": "helper",
+    "cc": 2,
+    "nesting": 1,
+    "lines": 6
+  },
+  {
+    "name": "_process_file_fact",
+    "visibility": "helper",
+    "cc": 5,
+    "nesting": 1,
+    "lines": 24
+  },
+  {
+    "name": "_determine_status",
+    "visibility": "helper",
+    "cc": 3,
+    "nesting": 1,
+    "lines": 7
+  },
+  {
+    "name": "_pack_byte_size",
+    "visibility": "helper",
+    "cc": 1,
+    "nesting": 0,
+    "lines": 5
+  },
+  {
+    "name": "_trim_pack_to_budget",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 2,
+    "lines": 7
+  },
+  {
+    "name": "_build_pack",
+    "visibility": "helper",
+    "cc": 2,
+    "nesting": 1,
+    "lines": 16
+  }
+]

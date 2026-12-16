@@ -1,0 +1,278 @@
+{
+  "unit": "citation_verify_core",
+  "spec_version": "v3.0",
+  "target_module": "zhiyimap/core/citation_verify_core.py",
+  "cases": [
+    {
+      "id": "CVC-01-rejects-wrong-schema-version-or-non-dict-catalog",
+      "spec_refs": ["SPEC-CVC-01"],
+      "function": "verify_citations",
+      "input": {
+        "invalid_catalogs": [
+          null,
+          "not-a-dict",
+          {"schema_version": "2.2", "types": {}},
+          {"schema_version": "3.0", "types": []},
+          {"schema_version": "3.0", "types": {"files": "not-an-envelope"}},
+          {"schema_version": "3.0", "types": {"files": {"facts": "not-a-list"}}},
+          {"schema_version": "3.0", "types": {"files": {"facts": [{"fact_id": 123}]}}},
+          {"schema_version": "3.0", "types": {"files": {"facts": [{"fact_id": ""}]}}}
+        ],
+        "text": "hello"
+      },
+      "expected": {
+        "raises": "ValueError"
+      }
+    },
+    {
+      "id": "CVC-01-rejects-non-string-text",
+      "spec_refs": ["SPEC-CVC-01"],
+      "function": "verify_citations",
+      "input": {
+        "catalog": {
+          "schema_version": "3.0",
+          "types": {
+            "files": {"type": "files", "status": "ok", "provider": "os.walk", "unchecked": [], "pack": {}, "facts": []}
+          }
+        },
+        "invalid_texts": [null, 42, ["[files:f1]"], {"text": "x"}]
+      },
+      "expected": {
+        "raises": "ValueError"
+      }
+    },
+    {
+      "id": "CVC-01-rejects-bool-negative-and-non-int-min-citations",
+      "spec_refs": ["SPEC-CVC-01"],
+      "function": "verify_citations",
+      "input": {
+        "catalog": {
+          "schema_version": "3.0",
+          "types": {
+            "files": {"type": "files", "status": "ok", "provider": "os.walk", "unchecked": [], "pack": {}, "facts": []}
+          }
+        },
+        "text": "",
+        "invalid_min_citations": [true, false, -1, -10, 1.5, "1", null]
+      },
+      "expected": {
+        "raises": "ValueError"
+      }
+    },
+    {
+      "id": "CVC-02-ignores-fenced-code-blocks-for-valid-and-malformed-tokens",
+      "spec_refs": ["SPEC-CVC-02", "SPEC-CVC-04"],
+      "function": "verify_citations",
+      "input": {
+        "catalog": {
+          "schema_version": "3.0",
+          "types": {
+            "files": {
+              "type": "files",
+              "status": "ok",
+              "provider": "os.walk",
+              "unchecked": [],
+              "pack": {},
+              "facts": [{"fact_id": "f1", "source_ref": "src/a.py", "data": {}}]
+            }
+          }
+        },
+        "text": "Real ref [files:f1].\n```python\nexample = '[ghost:fake_1] [files:] [:bad] [files:f1:extra]'\n```\nTrailing prose without citations.",
+        "min_citations": 1
+      },
+      "expected": {
+        "ok": true,
+        "total_citations": 1,
+        "unique_valid": 1,
+        "valid": ["files:f1"],
+        "missing": [],
+        "malformed": [],
+        "min_citations": 1
+      }
+    },
+    {
+      "id": "CVC-02-detects-all-three-malformed-forms-deduped-and-sorted",
+      "spec_refs": ["SPEC-CVC-02", "SPEC-CVC-04"],
+      "function": "verify_citations",
+      "input": {
+        "catalog": {
+          "schema_version": "3.0",
+          "types": {
+            "files": {
+              "type": "files",
+              "status": "ok",
+              "provider": "os.walk",
+              "unchecked": [],
+              "pack": {},
+              "facts": [{"fact_id": "f1", "source_ref": "src/a.py", "data": {}}]
+            }
+          }
+        },
+        "text": "Valid [files:f1], bad [files:f1:extra], [files:], [:f1], dup [files:], ordinary prose [Note: see docs] and [https://example.com].",
+        "min_citations": 1
+      },
+      "expected": {
+        "ok": false,
+        "total_citations": 1,
+        "unique_valid": 1,
+        "valid": ["files:f1"],
+        "missing": [],
+        "malformed": ["[:f1]", "[files:]", "[files:f1:extra]"],
+        "min_citations": 1
+      }
+    },
+    {
+      "id": "CVC-02-ignores-unclosed-trailing-fenced-code-block",
+      "spec_refs": ["SPEC-CVC-02", "SPEC-CVC-04"],
+      "function": "verify_citations",
+      "input": {
+        "catalog": {
+          "schema_version": "3.0",
+          "types": {
+            "files": {
+              "type": "files",
+              "status": "ok",
+              "provider": "os.walk",
+              "unchecked": [],
+              "pack": {},
+              "facts": [{"fact_id": "f1", "source_ref": "src/a.py", "data": {}}]
+            }
+          }
+        },
+        "text": "Cited [files:f1].\n```txt\n[ghost:unclosed] [files:]",
+        "min_citations": 1
+      },
+      "expected": {
+        "ok": true,
+        "total_citations": 1,
+        "unique_valid": 1,
+        "valid": ["files:f1"],
+        "missing": [],
+        "malformed": [],
+        "min_citations": 1
+      }
+    },
+    {
+      "id": "CVC-03-partitions-valid-unknown-type-and-unknown-fact-id-sorted-unique",
+      "spec_refs": ["SPEC-CVC-03", "SPEC-CVC-04"],
+      "function": "verify_citations",
+      "input": {
+        "catalog": {
+          "schema_version": "3.0",
+          "types": {
+            "files": {
+              "type": "files",
+              "status": "ok",
+              "provider": "os.walk",
+              "unchecked": [],
+              "pack": {},
+              "facts": [
+                {"fact_id": "f_2", "source_ref": "b.py", "data": {}},
+                {"fact_id": "f.1-a", "source_ref": "a.py", "data": {}}
+              ]
+            },
+            "specs": {
+              "type": "specs",
+              "status": "ok",
+              "provider": "specs_reader",
+              "unchecked": [],
+              "pack": {},
+              "facts": []
+            }
+          }
+        },
+        "text": "See [files:f_2], [specs:SPEC-1], [ghost:x1], [files:f.1-a], [files:f_2], [ghost:x1], [files:missing_id].",
+        "min_citations": 0
+      },
+      "expected": {
+        "ok": false,
+        "total_citations": 7,
+        "unique_valid": 2,
+        "valid": ["files:f.1-a", "files:f_2"],
+        "missing": [
+          {"citation": "files:missing_id", "reason": "unknown_fact_id"},
+          {"citation": "ghost:x1", "reason": "unknown_type"},
+          {"citation": "specs:SPEC-1", "reason": "unknown_fact_id"}
+        ],
+        "malformed": [],
+        "min_citations": 0
+      }
+    },
+    {
+      "id": "CVC-04-empty-text-passes-with-min-citations-zero-and-fails-with-min-citations-one",
+      "spec_refs": ["SPEC-CVC-04"],
+      "function": "verify_citations",
+      "input": {
+        "catalog": {
+          "schema_version": "3.0",
+          "types": {
+            "files": {"type": "files", "status": "ok", "provider": "os.walk", "unchecked": [], "pack": {}, "facts": []}
+          }
+        },
+        "text": "Plain prose without any headings, sections, or citations.",
+        "cases_by_min": [
+          {
+            "min_citations": 0,
+            "expected": {
+              "ok": true,
+              "total_citations": 0,
+              "unique_valid": 0,
+              "valid": [],
+              "missing": [],
+              "malformed": [],
+              "min_citations": 0
+            }
+          },
+          {
+            "min_citations": 1,
+            "expected": {
+              "ok": false,
+              "total_citations": 0,
+              "unique_valid": 0,
+              "valid": [],
+              "missing": [],
+              "malformed": [],
+              "min_citations": 1
+            }
+          }
+        ]
+      },
+      "expected": {
+        "ok_when_min_zero": true,
+        "ok_when_min_one": false
+      }
+    },
+    {
+      "id": "CVC-04-duplicate-valid-citations-count-toward-total-citations-and-do-not-mutate-catalog",
+      "spec_refs": ["SPEC-CVC-03", "SPEC-CVC-04"],
+      "function": "verify_citations",
+      "input": {
+        "catalog": {
+          "schema_version": "3.0",
+          "types": {
+            "symbols": {
+              "type": "symbols",
+              "status": "ok",
+              "provider": "python.ast",
+              "unchecked": [],
+              "pack": {"symbol_count": 1},
+              "facts": [{"fact_id": "sym_1", "source_ref": "a.py", "data": {"name": "foo"}}]
+            }
+          }
+        },
+        "text": "First [symbols:sym_1] and again [symbols:sym_1].",
+        "min_citations": 2
+      },
+      "expected": {
+        "ok": true,
+        "total_citations": 2,
+        "unique_valid": 1,
+        "valid": ["symbols:sym_1"],
+        "missing": [],
+        "malformed": [],
+        "min_citations": 2,
+        "catalog_unmodified": true
+      }
+    }
+  ]
+}

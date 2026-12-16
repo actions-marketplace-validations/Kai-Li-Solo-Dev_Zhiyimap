@@ -26,6 +26,7 @@ jobs:
         run: pytest -q
       - name: Smoke test CLI
         run: |
-          zhiyimap scan . --out /tmp/zhiyimap-catalog.json
-          zhiyimap list --catalog /tmp/zhiyimap-catalog.json --scope core --non-empty
-          python3 intake.py list --catalog /tmp/zhiyimap-catalog.json --scope core --non-empty
+          zhiyimap scan . --output /tmp/zhiyimap-catalog.json
+          zhiyimap packs /tmp/zhiyimap-catalog.json > /dev/null
+          zhiyimap get /tmp/zhiyimap-catalog.json files --limit 5 > /dev/null
+          python -m zhiyimap importers /tmp/zhiyimap-catalog.json ast --limit 5 > /dev/null

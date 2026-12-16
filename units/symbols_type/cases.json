@@ -1,0 +1,245 @@
+{
+  "unit": "symbols_type",
+  "spec_version": "v3.0",
+  "target_module": "zhiyimap/types/symbols_type.py",
+  "properties": [
+    {
+      "id": "PROP-ST-01",
+      "description": "Serialized compact UTF-8 JSON of pack is always <= 4096 bytes and pack['top_files'] has <= 10 items."
+    },
+    {
+      "id": "PROP-ST-02",
+      "description": "Every fact_id equals hashlib.sha1(f\"{data['path']}:{data['qualname']}\".encode('utf-8')).hexdigest()[:12], is 12 lowercase hex chars, and contains no ':' character."
+    },
+    {
+      "id": "PROP-ST-03",
+      "description": "facts are strictly sorted ascending by (data['path'], data['line'], data['qualname']), and files_envelope is never mutated."
+    }
+  ],
+  "cases": [
+    {
+      "id": "ST-01-empty-files-envelope",
+      "spec_refs": ["SPEC-ST-01", "SPEC-ST-04"],
+      "function": "collect_symbols",
+      "description": "Empty files_envelope returns canonical v3 envelope with exact 6 keys, type='symbols', provider='python.ast', status='ok', empty facts/unchecked, and zeroed pack totals without mutating input.",
+      "setup": {
+        "files": {},
+        "files_envelope_facts": []
+      },
+      "expect": {
+        "exact_envelope_keys": ["type", "status", "provider", "unchecked", "pack", "facts"],
+        "type": "symbols",
+        "status": "ok",
+        "provider": "python.ast",
+        "unchecked": [],
+        "facts": [],
+        "files_envelope_unmutated": true,
+        "pack": {
+          "total_symbols": 0,
+          "parsed_files": 0,
+          "classes_count": 0,
+          "functions_count": 0,
+          "methods_count": 0,
+          "top_files": []
+        }
+      }
+    },
+    {
+      "id": "ST-02-readonly-no-rewalk",
+      "spec_refs": ["SPEC-ST-01"],
+      "function": "collect_symbols",
+      "description": "collect_symbols only reads .py files listed in files_envelope['facts']; unlisted .py files on disk are ignored (proving no filesystem re-walk) and files_envelope is untouched.",
+      "setup": {
+        "files": {
+          "listed.py": "def visible():\n    return 1\n",
+          "unlisted.py": "def hidden():\n    return 2\n"
+        },
+        "files_envelope_paths": ["listed.py"]
+      },
+      "expect": {
+        "status": "ok",
+        "fact_qualnames": ["visible"],
+        "files_envelope_unmutated": true,
+        "pack_totals": {
+          "total_symbols": 1,
+          "parsed_files": 1,
+          "classes_count": 0,
+          "functions_count": 1,
+          "methods_count": 0
+        }
+      }
+    },
+    {
+      "id": "ST-03-python-ast-symbol-extraction-and-fact-id",
+      "spec_refs": ["SPEC-ST-02", "SPEC-ST-04"],
+      "function": "collect_symbols",
+      "description": "Extracts top-level class, function, async_function, and direct class method/async_method with args in signature order, ignores nested defs/classes, computes sha1_12(path:qualname), and sorts by (path, line, qualname).",
+      "setup": {
+        "files": {
+          "pkg/mod.py": "class Service:\n    def run(self, a, /, b, *args, c=1, **kwargs):\n        def inner():\n            pass\n        return a\n\n    async def fetch(self, url):\n        return url\n\n    class Nested:\n        pass\n\ndef helper(x, y):\n    return x + y\n\nasync def async_helper(z):\n    return z\n"
+        }
+      },
+      "expect": {
+        "status": "ok",
+        "fact_id_formula": "hashlib.sha1(f'{posix_path}:{qualname}'.encode('utf-8')).hexdigest()[:12]",
+        "fact_id_no_colon": true,
+        "expected_symbols": [
+          {"path": "pkg/mod.py", "name": "Service", "qualname": "Service", "kind": "class", "line": 1, "args": []},
+          {"path": "pkg/mod.py", "name": "run", "qualname": "Service.run", "kind": "method", "line": 2, "args": ["self", "a", "b", "args", "c", "kwargs"]},
+          {"path": "pkg/mod.py", "name": "fetch", "qualname": "Service.fetch", "kind": "async_method", "line": 7, "args": ["self", "url"]},
+          {"path": "pkg/mod.py", "name": "helper", "qualname": "helper", "kind": "function", "line": 13, "args": ["x", "y"]},
+          {"path": "pkg/mod.py", "name": "async_helper", "qualname": "async_helper", "kind": "async_function", "line": 16, "args": ["z"]}
+        ],
+        "pack_totals": {
+          "total_symbols": 5,
+          "parsed_files": 1,
+          "classes_count": 1,
+          "functions_count": 2,
+          "methods_count": 2
+        }
+      }
+    },
+    {
+      "id": "ST-04-symlinks-skipped",
+      "spec_refs": ["SPEC-ST-02", "SPEC-ST-03"],
+      "function": "collect_symbols",
+      "description": "Symlink entries in files_envelope (both .py and non-Python code extensions like .c) are skipped without parsing and without recording in unchecked.",
+      "setup": {
+        "files": {
+          "real.py": "def ok():\n    pass\n"
+        },
+        "files_envelope_symlink_paths": ["link.py", "link.c"]
+      },
+      "expect": {
+        "status": "ok",
+        "unchecked": [],
+        "fact_qualnames": ["ok"],
+        "pack_totals": {
+          "total_symbols": 1,
+          "parsed_files": 1
+        }
+      }
+    },
+    {
+      "id": "ST-05-non-python-code-unchecked-unavailable",
+      "spec_refs": ["SPEC-ST-03", "SPEC-ST-04"],
+      "function": "collect_symbols",
+      "description": "Non-symlink non-Python code files (.c, .cpp, .cu, .rs, .go, .ts, .gd, .glsl, etc.) are disclosed in unchecked as 'no_language_provider:<ext>' without regex parsing; with zero .py files succeeded, status is 'unavailable'.",
+      "setup": {
+        "files": {
+          "kernel.cu": "__global__ void k() {}\n",
+          "main.rs": "fn main() {}\n",
+          "README.md": "# docs\n"
+        }
+      },
+      "expect": {
+        "status": "unavailable",
+        "facts": [],
+        "unchecked": [
+          {"item": "kernel.cu", "reason": "no_language_provider:.cu"},
+          {"item": "main.rs", "reason": "no_language_provider:.rs"}
+        ],
+        "pack_totals": {
+          "total_symbols": 0,
+          "parsed_files": 0
+        }
+      }
+    },
+    {
+      "id": "ST-06-mixed-python-and-non-python-partial",
+      "spec_refs": ["SPEC-ST-03"],
+      "function": "collect_symbols",
+      "description": "When valid .py files coexist with non-Python code files (even if the .py file has 0 symbols), status is 'partial' and unchecked lists the non-Python files.",
+      "setup": {
+        "files": {
+          "empty.py": "# just a comment\n",
+          "shader.hlsl": "float4 main() : SV_Target { return 0; }\n"
+        }
+      },
+      "expect": {
+        "status": "partial",
+        "facts": [],
+        "unchecked": [
+          {"item": "shader.hlsl", "reason": "no_language_provider:.hlsl"}
+        ],
+        "pack_totals": {
+          "total_symbols": 0,
+          "parsed_files": 1
+        }
+      }
+    },
+    {
+      "id": "ST-07-python-syntax-and-os-error-disclosed",
+      "spec_refs": ["SPEC-ST-03"],
+      "function": "collect_symbols",
+      "description": "A .py file with SyntaxError and a listed .py file missing on disk (OSError) do not crash the scan; both are recorded in unchecked while valid .py files still emit facts with status='partial' (or 'unavailable' if none succeed).",
+      "setup": {
+        "files": {
+          "good.py": "def fine():\n    return 1\n",
+          "broken.py": "def oops(:\n    pass\n"
+        },
+        "extra_listed_missing_paths": ["missing.py"]
+      },
+      "expect": {
+        "status": "partial",
+        "fact_qualnames": ["fine"],
+        "unchecked_items": ["broken.py", "missing.py"],
+        "pack_totals": {
+          "total_symbols": 1,
+          "parsed_files": 1
+        }
+      }
+    },
+    {
+      "id": "ST-08-pack-top-k-cap-and-tiebreak",
+      "spec_refs": ["SPEC-ST-04"],
+      "function": "collect_symbols",
+      "description": "When >10 .py files contain symbols, pack['top_files'] is capped at 10 entries sorted by (-symbol_count, posix_path) while exact totals reflect all files.",
+      "setup": {
+        "generated": "12 .py files (m01.py..m12.py) with varying and tied symbol counts."
+      },
+      "expect": {
+        "status": "ok",
+        "pack_max_list_len": 10,
+        "pack_max_bytes": 4096,
+        "sorted_by_desc_count_asc_path": true,
+        "exact_totals_preserved": true
+      }
+    },
+    {
+      "id": "ST-09-pack-byte-budget-deterministic-backoff",
+      "spec_refs": ["SPEC-ST-04"],
+      "function": "collect_symbols",
+      "description": "Very long POSIX file paths that would push compact UTF-8 JSON pack over 4096 bytes trigger deterministic tail trimming on top_files until <= 4096 bytes while keeping exact totals intact.",
+      "setup": {
+        "generated": "10 .py files with ~500-byte nested POSIX paths each containing 1 function so un-trimmed top_files exceeds 4096 bytes."
+      },
+      "expect": {
+        "status": "ok",
+        "pack_max_bytes": 4096,
+        "top_files_trimmed_from_tail": true,
+        "exact_totals_preserved": true
+      }
+    },
+    {
+      "id": "ST-10-invalid-repo-root-raises",
+      "spec_refs": ["SPEC-ST-01"],
+      "function": "collect_symbols",
+      "description": "Non-existent, file-path, or empty/whitespace repo_root raises ValueError.",
+      "kwargs": {
+        "repo_root": "/nonexistent/path/for/zhiyimap_st_10"
+      },
+      "raises": "ValueError"
+    },
+    {
+      "id": "ST-11-invalid-files-envelope-raises",
+      "spec_refs": ["SPEC-ST-01"],
+      "function": "collect_symbols",
+      "description": "files_envelope that is not a dict, has type != 'files', or has non-list facts raises ValueError.",
+      "kwargs": {
+        "files_envelope": {"type": "symbols", "facts": []}
+      },
+      "raises": "ValueError"
+    }
+  ]
+}

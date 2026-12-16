@@ -1,0 +1,163 @@
+[
+  {
+    "name": "collect_env_vars",
+    "visibility": "public",
+    "cc": 2,
+    "nesting": 1,
+    "lines": 24
+  },
+  {
+    "name": "_resolve_repo_root",
+    "visibility": "helper",
+    "cc": 5,
+    "nesting": 1,
+    "lines": 12
+  },
+  {
+    "name": "_validate_files_envelope",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 1,
+    "lines": 11
+  },
+  {
+    "name": "_extract_file_entry",
+    "visibility": "helper",
+    "cc": 5,
+    "nesting": 1,
+    "lines": 14
+  },
+  {
+    "name": "_is_dotenv_path",
+    "visibility": "helper",
+    "cc": 2,
+    "nesting": 0,
+    "lines": 5
+  },
+  {
+    "name": "_compute_fact_id",
+    "visibility": "helper",
+    "cc": 1,
+    "nesting": 0,
+    "lines": 4
+  },
+  {
+    "name": "_make_fact",
+    "visibility": "helper",
+    "cc": 1,
+    "nesting": 0,
+    "lines": 14
+  },
+  {
+    "name": "_parse_dotenv_line",
+    "visibility": "helper",
+    "cc": 6,
+    "nesting": 1,
+    "lines": 12
+  },
+  {
+    "name": "_parse_dotenv_file",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 2,
+    "lines": 16
+  },
+  {
+    "name": "_is_os_environ_attr",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 0,
+    "lines": 8
+  },
+  {
+    "name": "_is_os_getenv_call",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 0,
+    "lines": 8
+  },
+  {
+    "name": "_is_os_environ_method_call",
+    "visibility": "helper",
+    "cc": 3,
+    "nesting": 0,
+    "lines": 7
+  },
+  {
+    "name": "_extract_string_literal",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 1,
+    "lines": 6
+  },
+  {
+    "name": "_extract_call_key_arg",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 2,
+    "lines": 10
+  },
+  {
+    "name": "_extract_call_env_name",
+    "visibility": "helper",
+    "cc": 3,
+    "nesting": 1,
+    "lines": 6
+  },
+  {
+    "name": "_extract_node_env_ref",
+    "visibility": "helper",
+    "cc": 5,
+    "nesting": 1,
+    "lines": 11
+  },
+  {
+    "name": "_extract_refs_from_tree",
+    "visibility": "helper",
+    "cc": 3,
+    "nesting": 2,
+    "lines": 9
+  },
+  {
+    "name": "_parse_python_file",
+    "visibility": "helper",
+    "cc": 3,
+    "nesting": 1,
+    "lines": 14
+  },
+  {
+    "name": "_process_file_fact",
+    "visibility": "helper",
+    "cc": 5,
+    "nesting": 1,
+    "lines": 16
+  },
+  {
+    "name": "_determine_status",
+    "visibility": "helper",
+    "cc": 3,
+    "nesting": 1,
+    "lines": 7
+  },
+  {
+    "name": "_pack_byte_size",
+    "visibility": "helper",
+    "cc": 1,
+    "nesting": 0,
+    "lines": 5
+  },
+  {
+    "name": "_trim_pack_to_budget",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 2,
+    "lines": 8
+  },
+  {
+    "name": "_build_pack",
+    "visibility": "helper",
+    "cc": 3,
+    "nesting": 2,
+    "lines": 20
+  }
+]

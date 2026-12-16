@@ -1,0 +1,33 @@
+{
+  "unit": "env_vars_type",
+  "cases": [
+    {
+      "id": "ACC-EV-01",
+      "kind": "executable",
+      "spec_id": "SPEC-EV-01",
+      "description": "collect_env_vars consumes files_envelope read-only and returns canonical v3 envelope with type='env_vars'.",
+      "command": "pytest tests/test_env_vars_type.py -q"
+    },
+    {
+      "id": "ACC-EV-02",
+      "kind": "executable",
+      "spec_id": "SPEC-EV-02",
+      "description": "Extracts dotenv declared key names and Python AST os.getenv/os.environ key names without ever storing secret values.",
+      "command": "pytest tests/test_env_vars_type.py -q"
+    },
+    {
+      "id": "ACC-EV-03",
+      "kind": "executable",
+      "spec_id": "SPEC-EV-03",
+      "description": "Discloses non-Python code files and parse/read failures in unchecked without regex guessing and sets ok/partial/unavailable accurately.",
+      "command": "pytest tests/test_env_vars_type.py -q"
+    },
+    {
+      "id": "ACC-EV-04",
+      "kind": "executable",
+      "spec_id": "SPEC-EV-04",
+      "description": "pack stays <= 4096 bytes with unique_declared_keys <= 10 and unique_referenced_keys <= 10, deterministic backoff, and zero secret values.",
+      "command": "pytest tests/test_env_vars_type.py -q"
+    }
+  ]
+}

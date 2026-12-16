@@ -1,0 +1,100 @@
+[
+  {
+    "name": "validate_type_envelope",
+    "visibility": "public",
+    "cc": 6,
+    "nesting": 2,
+    "lines": 24
+  },
+  {
+    "name": "validate_pack_budget",
+    "visibility": "public",
+    "cc": 3,
+    "nesting": 1,
+    "lines": 16
+  },
+  {
+    "name": "assemble_catalog",
+    "visibility": "public",
+    "cc": 5,
+    "nesting": 2,
+    "lines": 22
+  },
+  {
+    "name": "_extract_type_label",
+    "visibility": "helper",
+    "cc": 3,
+    "nesting": 1,
+    "lines": 8
+  },
+  {
+    "name": "_require_non_empty_str",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 1,
+    "lines": 10
+  },
+  {
+    "name": "_require_positive_int",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 1,
+    "lines": 8
+  },
+  {
+    "name": "_validate_unchecked_list",
+    "visibility": "helper",
+    "cc": 3,
+    "nesting": 1,
+    "lines": 10
+  },
+  {
+    "name": "_validate_unchecked_entry",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 1,
+    "lines": 12
+  },
+  {
+    "name": "_validate_facts_list",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 2,
+    "lines": 14
+  },
+  {
+    "name": "_validate_fact_entry",
+    "visibility": "helper",
+    "cc": 6,
+    "nesting": 1,
+    "lines": 18
+  },
+  {
+    "name": "_validate_pack_bytes",
+    "visibility": "helper",
+    "cc": 3,
+    "nesting": 1,
+    "lines": 14
+  },
+  {
+    "name": "_check_pack_lists",
+    "visibility": "helper",
+    "cc": 6,
+    "nesting": 2,
+    "lines": 16
+  },
+  {
+    "name": "_validate_registered_types",
+    "visibility": "helper",
+    "cc": 5,
+    "nesting": 2,
+    "lines": 16
+  },
+  {
+    "name": "_index_envelopes",
+    "visibility": "helper",
+    "cc": 5,
+    "nesting": 2,
+    "lines": 18
+  }
+]

@@ -1,0 +1,142 @@
+[
+  {
+    "name": "collect_git_history",
+    "visibility": "public",
+    "cc": 5,
+    "nesting": 1,
+    "lines": 24
+  },
+  {
+    "name": "_resolve_repo_root",
+    "visibility": "helper",
+    "cc": 6,
+    "nesting": 1,
+    "lines": 12
+  },
+  {
+    "name": "_validate_max_commits",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 1,
+    "lines": 6
+  },
+  {
+    "name": "_run_git",
+    "visibility": "helper",
+    "cc": 2,
+    "nesting": 1,
+    "lines": 16
+  },
+  {
+    "name": "_preflight_git_repo",
+    "visibility": "helper",
+    "cc": 5,
+    "nesting": 1,
+    "lines": 14
+  },
+  {
+    "name": "_count_total_commits",
+    "visibility": "helper",
+    "cc": 3,
+    "nesting": 1,
+    "lines": 10
+  },
+  {
+    "name": "_is_shallow_repo",
+    "visibility": "helper",
+    "cc": 2,
+    "nesting": 0,
+    "lines": 4
+  },
+  {
+    "name": "_fetch_git_log",
+    "visibility": "helper",
+    "cc": 2,
+    "nesting": 0,
+    "lines": 8
+  },
+  {
+    "name": "_normalize_posix_path",
+    "visibility": "helper",
+    "cc": 1,
+    "nesting": 0,
+    "lines": 3
+  },
+  {
+    "name": "_parse_commit_files",
+    "visibility": "helper",
+    "cc": 5,
+    "nesting": 2,
+    "lines": 14
+  },
+  {
+    "name": "_record_commit_pairs",
+    "visibility": "helper",
+    "cc": 5,
+    "nesting": 2,
+    "lines": 11
+  },
+  {
+    "name": "_count_churn_and_cochange",
+    "visibility": "helper",
+    "cc": 3,
+    "nesting": 2,
+    "lines": 11
+  },
+  {
+    "name": "_compute_fact_id",
+    "visibility": "helper",
+    "cc": 1,
+    "nesting": 0,
+    "lines": 3
+  },
+  {
+    "name": "_build_churn_facts",
+    "visibility": "helper",
+    "cc": 2,
+    "nesting": 1,
+    "lines": 16
+  },
+  {
+    "name": "_build_cochange_facts",
+    "visibility": "helper",
+    "cc": 3,
+    "nesting": 1,
+    "lines": 18
+  },
+  {
+    "name": "_build_unchecked",
+    "visibility": "helper",
+    "cc": 3,
+    "nesting": 1,
+    "lines": 9
+  },
+  {
+    "name": "_pack_byte_size",
+    "visibility": "helper",
+    "cc": 1,
+    "nesting": 0,
+    "lines": 4
+  },
+  {
+    "name": "_trim_pack_to_budget",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 2,
+    "lines": 8
+  },
+  {
+    "name": "_build_pack",
+    "visibility": "helper",
+    "cc": 3,
+    "nesting": 1,
+    "lines": 22
+  },
+  {
+    "name": "_unavailable_envelope",
+    "visibility": "helper",
+    "cc": 1,
+    "nesting": 0,
+    "lines": 19
+  }
+]

@@ -1,0 +1,362 @@
+{
+  "unit": "intake_receiver_core",
+  "spec_version": "v3.0",
+  "target_module": "zhiyimap/core/intake_receiver_core.py",
+  "cases": [
+    {
+      "id": "IR-01-route-bucketed-multi-type-bundle",
+      "spec_refs": ["SPEC-IR-01", "SPEC-IR-02"],
+      "function": "route_intake",
+      "kwargs": {
+        "raw_payload": {
+          "provider": "strata_bundle_v1",
+          "sources": {
+            "files": [
+              {"source_ref": "src/main.rs", "data": {"size": 2048, "ext": ".rs"}}
+            ],
+            "symbols": [
+              {"source_ref": "src/main.rs", "data": {"name": "main", "kind": "function"}}
+            ],
+            "build_config": [
+              {"source_ref": "Cargo.toml", "data": {"package": "strata", "edition": "2021"}}
+            ]
+          },
+          "unchecked": [
+            {"type": "specs", "item": "units/", "reason": "zhiyilink_not_installed"}
+          ]
+        }
+      },
+      "expect": {
+        "ok": true,
+        "exact_bucket_keys_order": [
+          "files",
+          "symbols",
+          "imports",
+          "complexity",
+          "tests",
+          "git_history",
+          "git_status",
+          "env_vars",
+          "build_config",
+          "ci_workflows",
+          "specs"
+        ],
+        "provider": "strata_bundle_v1",
+        "record_counts": {
+          "files": 1,
+          "symbols": 1,
+          "build_config": 1,
+          "imports": 0,
+          "specs": 0
+        },
+        "unchecked_counts": {
+          "specs": 1,
+          "files": 0
+        }
+      }
+    },
+    {
+      "id": "IR-02-route-flat-tagged-record-stream",
+      "spec_refs": ["SPEC-IR-01", "SPEC-IR-02"],
+      "function": "route_intake",
+      "kwargs": {
+        "raw_payload": {
+          "provider": "tree_sitter_cli",
+          "records": [
+            {
+              "type": "symbols",
+              "source_ref": "ggml/src/ggml-cuda.cu",
+              "data": {"name": "mul_mat_q", "kind": "kernel"}
+            },
+            {
+              "type": "imports",
+              "source_ref": "ggml/src/ggml-cuda.cu",
+              "data": {"target": "ggml-cuda.h", "kind": "include"}
+            },
+            {
+              "type": "tests",
+              "source_ref": "tests/test-backend-ops.cpp",
+              "data": {"suite": "backend_ops"}
+            }
+          ],
+          "unchecked": [
+            {"type": "env_vars", "item": ".env", "reason": "zhiyienv_not_installed"}
+          ]
+        }
+      },
+      "expect": {
+        "ok": true,
+        "all_11_registered_types_present": true,
+        "provider": "tree_sitter_cli",
+        "record_counts": {
+          "symbols": 1,
+          "imports": 1,
+          "tests": 1,
+          "files": 0,
+          "env_vars": 0
+        },
+        "unchecked_counts": {
+          "env_vars": 1,
+          "symbols": 0
+        }
+      }
+    },
+    {
+      "id": "IR-03-route-compile-commands-llama-cpp-cuda",
+      "spec_refs": ["SPEC-IR-01", "SPEC-IR-02"],
+      "function": "route_intake",
+      "kwargs": {
+        "raw_payload": [
+          {
+            "directory": "/src/llama.cpp/build",
+            "file": "/src/llama.cpp/ggml/src/ggml-cuda/mmq.cu",
+            "command": "nvcc -arch=sm_89 -O3 -c /src/llama.cpp/ggml/src/ggml-cuda/mmq.cu -o mmq.o"
+          },
+          {
+            "directory": "/src/llama.cpp/build",
+            "file": "/src/llama.cpp/src/llama.cpp",
+            "arguments": ["clang++", "-std=c++17", "-O3", "-c", "/src/llama.cpp/src/llama.cpp"]
+          }
+        ]
+      },
+      "expect": {
+        "ok": true,
+        "provider": "compile_commands.json",
+        "target_type": "build_config",
+        "target_record_count": 2,
+        "other_types_record_count": 0
+      }
+    },
+    {
+      "id": "IR-04-route-ctags-json-cpp-cuda-rust",
+      "spec_refs": ["SPEC-IR-01", "SPEC-IR-02"],
+      "function": "route_intake",
+      "kwargs": {
+        "raw_payload": [
+          {
+            "_type": "tag",
+            "name": "ggml_cuda_op_mul_mat",
+            "path": "ggml/src/ggml-cuda/ggml-cuda.cu",
+            "kind": "function",
+            "language": "CUDA",
+            "line": 412
+          },
+          {
+            "_type": "tag",
+            "name": "llama_context",
+            "path": "src/llama-context.h",
+            "kind": "struct",
+            "language": "C++",
+            "line": 28
+          },
+          {
+            "_type": "tag",
+            "name": "Scheduler",
+            "path": "crates/core/src/scheduler.rs",
+            "kind": "struct",
+            "language": "Rust",
+            "line": 15
+          }
+        ]
+      },
+      "expect": {
+        "ok": true,
+        "provider": "ctags.json",
+        "target_type": "symbols",
+        "target_record_count": 3,
+        "other_types_record_count": 0
+      }
+    },
+    {
+      "id": "IR-05-fail-closed-unknown-type-in-sources-records-unchecked",
+      "spec_refs": ["SPEC-IR-01"],
+      "function": "route_intake",
+      "kwargs": {
+        "invalid_payloads_matrix": [
+          {
+            "provider": "custom",
+            "sources": {"rogue_type": [{"source_ref": "a.py", "data": {}}]}
+          },
+          {
+            "provider": "custom",
+            "records": [{"type": "unknown_bucket", "source_ref": "a.py", "data": {}}]
+          },
+          {
+            "provider": "custom",
+            "records": [],
+            "unchecked": [{"type": "ghost_type", "item": "x", "reason": "missing"}]
+          }
+        ]
+      },
+      "expect": {
+        "ok": false,
+        "error": "ValueError"
+      }
+    },
+    {
+      "id": "IR-06-fail-closed-malformed-payloads",
+      "spec_refs": ["SPEC-IR-01"],
+      "function": "route_intake",
+      "kwargs": {
+        "invalid_payloads_matrix": [
+          null,
+          "not_json_object_or_array",
+          123,
+          [],
+          [{"random_key": "value"}],
+          {"provider": "   ", "records": []},
+          {"provider": "p", "sources": {}, "records": []},
+          {"provider": "p"},
+          {"provider": "p", "records": [{"type": "files", "source_ref": "a.py", "data": ["not_dict"]}]},
+          [{"directory": "/b", "file": "a.cpp"}],
+          [{"_type": "tag", "name": "fn", "path": "a.rs", "kind": "   "}]
+        ]
+      },
+      "expect": {
+        "ok": false,
+        "error": "ValueError"
+      }
+    },
+    {
+      "id": "IR-07-fail-closed-custom-registered-types-missing-toolchain-target",
+      "spec_refs": ["SPEC-IR-01", "SPEC-IR-02"],
+      "function": "route_intake",
+      "kwargs": {
+        "raw_payload": [
+          {"directory": "/b", "file": "a.cu", "command": "nvcc -c a.cu"}
+        ],
+        "registered_types": ["files", "symbols"]
+      },
+      "expect": {
+        "ok": false,
+        "error": "ValueError",
+        "error_contains": ["build_config"]
+      }
+    },
+    {
+      "id": "IR-08-materialize-fact-id-generation-and-deterministic-dedup",
+      "spec_refs": ["SPEC-IR-03"],
+      "function": "materialize_type_envelope",
+      "kwargs": {
+        "bucket": {
+          "type": "symbols",
+          "provider": "ctags.json",
+          "records": [
+            {"source_ref": "a.cu", "data": {"name": "kern", "line": 10}},
+            {"source_ref": "a.cu", "data": {"line": 10, "name": "kern"}},
+            {"fact_id": "custom_ok_1", "source_ref": "b.cu", "data": {"name": "helper"}},
+            {"fact_id": "custom_ok_1", "source_ref": "b.cu", "data": {"name": "helper_dup"}},
+            {"fact_id": "symbols:has_colon", "source_ref": "c.cu", "data": {"name": "sanitized"}}
+          ],
+          "unchecked": []
+        }
+      },
+      "expect": {
+        "ok": true,
+        "status": "ok",
+        "fact_count": 3,
+        "preserves_valid_fact_id": "custom_ok_1",
+        "colon_free_all_fact_ids": true,
+        "sha1_12_generated_for_missing_or_colon_fact_id": true,
+        "first_seen_wins_on_duplicate": true
+      }
+    },
+    {
+      "id": "IR-09-materialize-statuses-ok-partial-unavailable",
+      "spec_refs": ["SPEC-IR-03"],
+      "function": "materialize_type_envelope",
+      "kwargs": {
+        "buckets_matrix": [
+          {
+            "label": "ok_with_facts",
+            "bucket": {
+              "type": "files",
+              "provider": "walk",
+              "records": [{"source_ref": "a.py", "data": {"size": 10}}],
+              "unchecked": []
+            },
+            "expected_status": "ok"
+          },
+          {
+            "label": "ok_empty",
+            "bucket": {
+              "type": "files",
+              "provider": "walk",
+              "records": [],
+              "unchecked": []
+            },
+            "expected_status": "ok"
+          },
+          {
+            "label": "partial",
+            "bucket": {
+              "type": "symbols",
+              "provider": "ctags.json",
+              "records": [{"source_ref": "a.cu", "data": {"name": "k"}}],
+              "unchecked": [{"item": "b.cu", "reason": "parse_error"}]
+            },
+            "expected_status": "partial"
+          },
+          {
+            "label": "unavailable",
+            "bucket": {
+              "type": "specs",
+              "provider": "zhiyilink",
+              "records": [],
+              "unchecked": [{"item": "units/", "reason": "zhiyilink_not_installed"}]
+            },
+            "expected_status": "unavailable"
+          }
+        ]
+      },
+      "expect": {
+        "ok": true
+      }
+    },
+    {
+      "id": "IR-10-materialize-pack-k-limit-and-4096-byte-backoff",
+      "spec_refs": ["SPEC-IR-03"],
+      "function": "materialize_type_envelope",
+      "kwargs": {
+        "bucket_spec": "Generate 25 records across 15 distinct long UTF-8 source_ref paths (each ~350 bytes including multibyte characters) so full 10+10 pack would exceed 4096 bytes.",
+        "type": "files",
+        "provider": "custom_walk"
+      },
+      "expect": {
+        "ok": true,
+        "total_facts": 25,
+        "unchecked_count": 0,
+        "top_sources_len_lte": 10,
+        "sample_items_len_lte": 10,
+        "pack_utf8_bytes_lte": 4096,
+        "shrinks_sample_items_before_top_sources": true
+      }
+    },
+    {
+      "id": "IR-11-receive-and-route-end-to-end-assemble-catalog",
+      "spec_refs": ["SPEC-IR-01", "SPEC-IR-02", "SPEC-IR-03", "SPEC-IR-04"],
+      "function": "receive_and_route",
+      "kwargs": {
+        "raw_payload": [
+          {
+            "directory": "/src/llama.cpp/build",
+            "file": "/src/llama.cpp/ggml/src/ggml-cuda/mmq.cu",
+            "command": "nvcc -arch=sm_89 -O3 -c /src/llama.cpp/ggml/src/ggml-cuda/mmq.cu"
+          }
+        ],
+        "assemble_kwargs": {
+          "repo_name": "llama.cpp",
+          "generated_at": "2026-12-15T00:00:00Z"
+        }
+      },
+      "expect": {
+        "ok": true,
+        "envelope_count": 11,
+        "passes_catalog_collect_core_assemble_catalog": true,
+        "schema_version": "3.0",
+        "build_config_fact_count": 1,
+        "all_other_registered_types_present_with_zero_facts": true
+      }
+    }
+  ]
+}

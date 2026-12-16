@@ -1,8 +1,6 @@
-"""Zhiyimap — deterministic, zero-LLM pre-work repository map for humans and AI agents."""
-
-from __future__ import annotations
+"""Zhiyimap v3 — deterministic repository fact collector and two-level query index."""
 
 from zhiyimap.cli import main
 
-__version__ = "2.2.0"
+__version__ = "3.0.1"
 __all__ = ["__version__", "main"]

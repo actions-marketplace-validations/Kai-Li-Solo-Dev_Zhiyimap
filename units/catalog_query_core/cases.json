@@ -1,0 +1,522 @@
+{
+  "unit": "catalog_query_core",
+  "spec_version": "v3.0",
+  "target_module": "zhiyimap/core/catalog_query_core.py",
+  "cases": [
+    {
+      "id": "CQC-01-list-packs-registered-order-includes-zero-fact-type",
+      "spec_refs": ["SPEC-CQC-01"],
+      "function": "list_packs",
+      "input": {
+        "catalog": {
+          "schema_version": "3.0",
+          "registered_types": ["files", "specs", "symbols"],
+          "types": {
+            "files": {
+              "type": "files",
+              "status": "ok",
+              "provider": "os.walk",
+              "unchecked": [],
+              "pack": {"file_count": 1},
+              "facts": [{"fact_id": "f1", "source_ref": "src/a.py", "data": {"ext": ".py"}}]
+            },
+            "specs": {
+              "type": "specs",
+              "status": "unavailable",
+              "provider": "zhiyilink",
+              "unchecked": [{"item": "specs", "reason": "zhiyilink not installed"}],
+              "pack": {"spec_count": 0},
+              "facts": []
+            },
+            "symbols": {
+              "type": "symbols",
+              "status": "ok",
+              "provider": "python.ast",
+              "unchecked": [],
+              "pack": {"symbol_count": 2},
+              "facts": [
+                {"fact_id": "s1", "source_ref": "src/a.py", "data": {"name": "alpha"}},
+                {"fact_id": "s2", "source_ref": "src/a.py", "data": {"name": "beta"}}
+              ]
+            }
+          }
+        }
+      },
+      "expected": {
+        "schema_version": "3.0",
+        "type_count": 3,
+        "packs": [
+          {"type": "files", "status": "ok", "provider": "os.walk", "unchecked": [], "pack": {"file_count": 1}, "fact_count": 1},
+          {"type": "specs", "status": "unavailable", "provider": "zhiyilink", "unchecked": [{"item": "specs", "reason": "zhiyilink not installed"}], "pack": {"spec_count": 0}, "fact_count": 0},
+          {"type": "symbols", "status": "ok", "provider": "python.ast", "unchecked": [], "pack": {"symbol_count": 2}, "fact_count": 2}
+        ]
+      }
+    },
+    {
+      "id": "CQC-01-list-packs-absent-registered-types-uses-sorted-keys",
+      "spec_refs": ["SPEC-CQC-01"],
+      "function": "list_packs",
+      "input": {
+        "catalog": {
+          "schema_version": "3.0",
+          "types": {
+            "symbols": {
+              "type": "symbols",
+              "status": "ok",
+              "provider": "python.ast",
+              "unchecked": [],
+              "pack": {"symbol_count": 0},
+              "facts": []
+            },
+            "files": {
+              "type": "files",
+              "status": "ok",
+              "provider": "os.walk",
+              "unchecked": [],
+              "pack": {"file_count": 0},
+              "facts": []
+            }
+          }
+        }
+      },
+      "expected": {
+        "schema_version": "3.0",
+        "type_count": 2,
+        "pack_type_order": ["files", "symbols"]
+      }
+    },
+    {
+      "id": "CQC-01-list-packs-rejects-registered-types-mismatch",
+      "spec_refs": ["SPEC-CQC-01"],
+      "function": "list_packs",
+      "input": {
+        "catalog": {
+          "schema_version": "3.0",
+          "registered_types": ["files", "missing_type"],
+          "types": {
+            "files": {
+              "type": "files",
+              "status": "ok",
+              "provider": "os.walk",
+              "unchecked": [],
+              "pack": {},
+              "facts": []
+            }
+          }
+        }
+      },
+      "expected": {
+        "raises": "ValueError"
+      }
+    },
+    {
+      "id": "CQC-01-list-packs-rejects-duplicate-registered-types",
+      "spec_refs": ["SPEC-CQC-01"],
+      "function": "list_packs",
+      "input": {
+        "catalog": {
+          "schema_version": "3.0",
+          "registered_types": ["files", "files"],
+          "types": {
+            "files": {
+              "type": "files",
+              "status": "ok",
+              "provider": "os.walk",
+              "unchecked": [],
+              "pack": {},
+              "facts": []
+            }
+          }
+        }
+      },
+      "expected": {
+        "raises": "ValueError"
+      }
+    },
+    {
+      "id": "CQC-01-list-packs-rejects-wrong-schema-version",
+      "spec_refs": ["SPEC-CQC-01"],
+      "function": "list_packs",
+      "input": {
+        "catalog": {
+          "schema_version": "2.2",
+          "types": {}
+        }
+      },
+      "expected": {
+        "raises": "ValueError"
+      }
+    },
+    {
+      "id": "CQC-02-query-facts-dedupes-types-and-sorts-by-fact-id",
+      "spec_refs": ["SPEC-CQC-02"],
+      "function": "query_facts",
+      "input": {
+        "catalog": {
+          "schema_version": "3.0",
+          "types": {
+            "symbols": {
+              "type": "symbols",
+              "status": "ok",
+              "provider": "python.ast",
+              "unchecked": [],
+              "pack": {},
+              "facts": [
+                {"fact_id": "s_z", "source_ref": "src/a.py", "data": {"name": "zeta"}},
+                {"fact_id": "s_a", "source_ref": "src/a.py", "data": {"name": "alpha"}}
+              ]
+            },
+            "files": {
+              "type": "files",
+              "status": "ok",
+              "provider": "os.walk",
+              "unchecked": [],
+              "pack": {},
+              "facts": [
+                {"fact_id": "f_b", "source_ref": "src/b.py", "data": {}},
+                {"fact_id": "f_a", "source_ref": "src/a.py", "data": {}}
+              ]
+            }
+          }
+        },
+        "types": ["symbols", "files", "symbols"],
+        "limit": 3
+      },
+      "expected": {
+        "types": ["symbols", "files"],
+        "path_prefix": null,
+        "query": null,
+        "total_matched": 4,
+        "returned": 3,
+        "truncated": true,
+        "fact_order": [
+          {"type": "symbols", "fact_id": "s_a"},
+          {"type": "symbols", "fact_id": "s_z"},
+          {"type": "files", "fact_id": "f_a"}
+        ]
+      }
+    },
+    {
+      "id": "CQC-02-query-facts-posix-segment-boundary-no-prefix-bleed",
+      "spec_refs": ["SPEC-CQC-02"],
+      "function": "query_facts",
+      "input": {
+        "catalog": {
+          "schema_version": "3.0",
+          "types": {
+            "files": {
+              "type": "files",
+              "status": "ok",
+              "provider": "os.walk",
+              "unchecked": [],
+              "pack": {},
+              "facts": [
+                {"fact_id": "f1", "source_ref": "./src\\a.py", "data": {}},
+                {"fact_id": "f2", "source_ref": "src2/a.py", "data": {}},
+                {"fact_id": "f3", "source_ref": "src", "data": {}}
+              ]
+            }
+          }
+        },
+        "types": ["files"],
+        "path_prefix": "./src/"
+      },
+      "expected": {
+        "types": ["files"],
+        "path_prefix": "src",
+        "total_matched": 2,
+        "returned": 2,
+        "truncated": false,
+        "matched_fact_ids": ["f1", "f3"]
+      }
+    },
+    {
+      "id": "CQC-02-query-facts-rejects-dot-slash-path-prefix",
+      "spec_refs": ["SPEC-CQC-02"],
+      "function": "query_facts",
+      "input": {
+        "catalog": {
+          "schema_version": "3.0",
+          "types": {
+            "files": {"type": "files", "status": "ok", "provider": "os.walk", "unchecked": [], "pack": {}, "facts": []}
+          }
+        },
+        "types": ["files"],
+        "path_prefix": "./"
+      },
+      "expected": {
+        "raises": "ValueError"
+      }
+    },
+    {
+      "id": "CQC-02-query-facts-rejects-slash-path-prefix",
+      "spec_refs": ["SPEC-CQC-02"],
+      "function": "query_facts",
+      "input": {
+        "catalog": {
+          "schema_version": "3.0",
+          "types": {
+            "files": {"type": "files", "status": "ok", "provider": "os.walk", "unchecked": [], "pack": {}, "facts": []}
+          }
+        },
+        "types": ["files"],
+        "path_prefix": "/"
+      },
+      "expected": {
+        "raises": "ValueError"
+      }
+    },
+    {
+      "id": "CQC-02-query-facts-rejects-dot-path-prefix",
+      "spec_refs": ["SPEC-CQC-02"],
+      "function": "query_facts",
+      "input": {
+        "catalog": {
+          "schema_version": "3.0",
+          "types": {
+            "files": {"type": "files", "status": "ok", "provider": "os.walk", "unchecked": [], "pack": {}, "facts": []}
+          }
+        },
+        "types": ["files"],
+        "path_prefix": "."
+      },
+      "expected": {
+        "raises": "ValueError"
+      }
+    },
+    {
+      "id": "CQC-02-query-facts-case-insensitive-query-across-id-ref-and-data",
+      "spec_refs": ["SPEC-CQC-02"],
+      "function": "query_facts",
+      "input": {
+        "catalog": {
+          "schema_version": "3.0",
+          "types": {
+            "symbols": {
+              "type": "symbols",
+              "status": "ok",
+              "provider": "python.ast",
+              "unchecked": [],
+              "pack": {},
+              "facts": [
+                {"fact_id": "SYM_TOKEN_1", "source_ref": "a.py", "data": {}},
+                {"fact_id": "s2", "source_ref": "auth/TokenHandler.py", "data": {}},
+                {"fact_id": "s3", "source_ref": "b.py", "data": {"sig": "verify_Token(x)"}},
+                {"fact_id": "s4", "source_ref": "c.py", "data": {"sig": "noop()"}}
+              ]
+            }
+          }
+        },
+        "types": ["symbols"],
+        "query": "token"
+      },
+      "expected": {
+        "types": ["symbols"],
+        "query": "token",
+        "total_matched": 3,
+        "returned": 3,
+        "truncated": false,
+        "matched_fact_ids": ["SYM_TOKEN_1", "s2", "s3"]
+      }
+    },
+    {
+      "id": "CQC-02-query-facts-rejects-bool-and-non-positive-limit",
+      "spec_refs": ["SPEC-CQC-02"],
+      "function": "query_facts",
+      "input": {
+        "catalog": {
+          "schema_version": "3.0",
+          "types": {
+            "files": {"type": "files", "status": "ok", "provider": "os.walk", "unchecked": [], "pack": {}, "facts": []}
+          }
+        },
+        "types": ["files"],
+        "invalid_limits": [true, false, 0, -5, "10"]
+      },
+      "expected": {
+        "raises": "ValueError"
+      }
+    },
+    {
+      "id": "CQC-03-query-facts-empty-registered-type-succeeds-cleanly",
+      "spec_refs": ["SPEC-CQC-03"],
+      "function": "query_facts",
+      "input": {
+        "catalog": {
+          "schema_version": "3.0",
+          "registered_types": ["specs"],
+          "types": {
+            "specs": {
+              "type": "specs",
+              "status": "ok",
+              "provider": "specs_reader",
+              "unchecked": [],
+              "pack": {"spec_count": 0},
+              "facts": []
+            }
+          }
+        },
+        "types": ["specs"]
+      },
+      "expected": {
+        "types": ["specs"],
+        "path_prefix": null,
+        "query": null,
+        "total_matched": 0,
+        "returned": 0,
+        "truncated": false,
+        "facts": []
+      }
+    },
+    {
+      "id": "CQC-03-query-facts-typo-type-raises-close-matches-and-packs-hint",
+      "spec_refs": ["SPEC-CQC-03"],
+      "function": "query_facts",
+      "input": {
+        "catalog": {
+          "schema_version": "3.0",
+          "types": {
+            "files": {"type": "files", "status": "ok", "provider": "os.walk", "unchecked": [], "pack": {}, "facts": []},
+            "symbols": {"type": "symbols", "status": "ok", "provider": "python.ast", "unchecked": [], "pack": {}, "facts": []},
+            "imports": {"type": "imports", "status": "ok", "provider": "python.ast", "unchecked": [], "pack": {}, "facts": []}
+          }
+        },
+        "types": ["symbls"]
+      },
+      "expected": {
+        "raises": "ValueError",
+        "error_prefix": "unknown type key: 'symbls'",
+        "error_contains": ["symbols", "'zhiyimap packs'"]
+      }
+    },
+    {
+      "id": "CQC-03-query-facts-unknown-type-no-close-match-still-includes-packs-hint",
+      "spec_refs": ["SPEC-CQC-03"],
+      "function": "query_facts",
+      "input": {
+        "catalog": {
+          "schema_version": "3.0",
+          "types": {
+            "files": {"type": "files", "status": "ok", "provider": "os.walk", "unchecked": [], "pack": {}, "facts": []}
+          }
+        },
+        "types": ["zzzzz"]
+      },
+      "expected": {
+        "raises": "ValueError",
+        "error_prefix": "unknown type key: 'zzzzz'",
+        "error_contains": ["'zhiyimap packs'"]
+      }
+    },
+    {
+      "id": "CQC-04-find-importers-matches-target-and-imports-list-sorted-with-limit",
+      "spec_refs": ["SPEC-CQC-04"],
+      "function": "find_importers",
+      "input": {
+        "catalog": {
+          "schema_version": "3.0",
+          "types": {
+            "imports": {
+              "type": "imports",
+              "status": "ok",
+              "provider": "python.ast",
+              "unchecked": [],
+              "pack": {},
+              "facts": [
+                {"fact_id": "imp_c", "source_ref": "c.py", "data": {"imports": ["os", "pkg.core"]}},
+                {"fact_id": "imp_a", "source_ref": "a.py", "data": {"target": "pkg.core"}},
+                {"fact_id": "imp_b", "source_ref": "b.py", "data": {"imports": ["pkg.core", "sys"]}},
+                {"fact_id": "imp_d", "source_ref": "d.py", "data": {"target": "pkg.other"}}
+              ]
+            }
+          }
+        },
+        "target": "pkg.core",
+        "limit": 2
+      },
+      "expected": {
+        "target": "pkg.core",
+        "total_matched": 3,
+        "returned": 2,
+        "truncated": true,
+        "importers": [
+          {"type": "imports", "fact_id": "imp_a", "source_ref": "a.py", "data": {"target": "pkg.core"}},
+          {"type": "imports", "fact_id": "imp_b", "source_ref": "b.py", "data": {"imports": ["pkg.core", "sys"]}}
+        ]
+      }
+    },
+    {
+      "id": "CQC-04-find-importers-absent-imports-type-returns-empty-payload",
+      "spec_refs": ["SPEC-CQC-04"],
+      "function": "find_importers",
+      "input": {
+        "catalog": {
+          "schema_version": "3.0",
+          "types": {
+            "files": {"type": "files", "status": "ok", "provider": "os.walk", "unchecked": [], "pack": {}, "facts": []}
+          }
+        },
+        "target": "pkg.core"
+      },
+      "expected": {
+        "target": "pkg.core",
+        "total_matched": 0,
+        "returned": 0,
+        "truncated": false,
+        "importers": []
+      }
+    },
+    {
+      "id": "CQC-04-find-importers-non-list-imports-safe-no-substring-or-typeerror",
+      "spec_refs": ["SPEC-CQC-04"],
+      "function": "find_importers",
+      "input": {
+        "catalog": {
+          "schema_version": "3.0",
+          "types": {
+            "imports": {
+              "type": "imports",
+              "status": "ok",
+              "provider": "python.ast",
+              "unchecked": [],
+              "pack": {},
+              "facts": [
+                {"fact_id": "imp_str", "source_ref": "s.py", "data": {"imports": "os.path"}},
+                {"fact_id": "imp_int", "source_ref": "i.py", "data": {"imports": 42}},
+                {"fact_id": "imp_dict", "source_ref": "d.py", "data": {"imports": {"os": true}}},
+                {"fact_id": "imp_none", "source_ref": "n.py", "data": {"imports": null}},
+                {"fact_id": "imp_ok", "source_ref": "ok.py", "data": {"imports": ["os"]}}
+              ]
+            }
+          }
+        },
+        "target": "os"
+      },
+      "expected": {
+        "target": "os",
+        "total_matched": 1,
+        "returned": 1,
+        "truncated": false,
+        "importers": [
+          {"type": "imports", "fact_id": "imp_ok", "source_ref": "ok.py", "data": {"imports": ["os"]}}
+        ]
+      }
+    },
+    {
+      "id": "CQC-04-find-importers-rejects-blank-target-and-bool-limit",
+      "spec_refs": ["SPEC-CQC-04"],
+      "function": "find_importers",
+      "input": {
+        "catalog": {
+          "schema_version": "3.0",
+          "types": {}
+        },
+        "invalid_targets": ["", "   ", 123, null],
+        "invalid_limits": [true, false, 0, -1]
+      },
+      "expected": {
+        "raises": "ValueError"
+      }
+    }
+  ]
+}

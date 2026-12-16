@@ -1,0 +1,33 @@
+{
+  "unit": "catalog_collect_core",
+  "cases": [
+    {
+      "id": "ACC-CCC-01",
+      "kind": "executable",
+      "spec_id": "SPEC-CCC-01",
+      "description": "validate_type_envelope enforces exact 6-key schema, valid status, unchecked shape, and unique colon-free fact_id values fail-closed.",
+      "command": "pytest tests/test_catalog_collect_core.py -q"
+    },
+    {
+      "id": "ACC-CCC-02",
+      "kind": "executable",
+      "spec_id": "SPEC-CCC-02",
+      "description": "validate_pack_budget fails closed on any recursive list > 10 items or serialized pack > 4096 bytes without silent truncation.",
+      "command": "pytest tests/test_catalog_collect_core.py -q"
+    },
+    {
+      "id": "ACC-CCC-03",
+      "kind": "executable",
+      "spec_id": "SPEC-CCC-03",
+      "description": "assemble_catalog validates metadata/registered_types, stores validated envelopes verbatim in registered_types list order, and rejects duplicates/missing/unregistered types.",
+      "command": "pytest tests/test_catalog_collect_core.py -q"
+    },
+    {
+      "id": "ACC-CCC-04",
+      "kind": "executable",
+      "spec_id": "SPEC-CCC-04",
+      "description": "Assembled catalog uses schema_version='3.0', keeps 0-fact registered types present, and emits zero reconcile/blocker fields.",
+      "command": "pytest tests/test_catalog_collect_core.py -q"
+    }
+  ]
+}

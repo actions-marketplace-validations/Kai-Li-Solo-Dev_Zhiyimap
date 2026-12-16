@@ -1,0 +1,266 @@
+{
+  "unit": "specs_type",
+  "spec_version": "v3.0",
+  "target_module": "zhiyimap/types/specs_type.py",
+  "properties": [
+    {
+      "id": "PROP-SP-01",
+      "description": "Serialized compact UTF-8 JSON of pack is always <= 4096 bytes and top_spec_files/sample_spec_ids each have <= 10 items."
+    },
+    {
+      "id": "PROP-SP-02",
+      "description": "Every fact_id is 12 lowercase hex chars with no ':' character, matching sha1('file:{path}')[:12] for spec_file or sha1('id:{path}:{spec_id}')[:12] for spec_id."
+    },
+    {
+      "id": "PROP-SP-03",
+      "description": "facts are strictly sorted ascending by (data['path'], data['kind'], data.get('line', 0), data.get('spec_id', '')) and files_envelope is never mutated."
+    }
+  ],
+  "cases": [
+    {
+      "id": "SP-01-empty-files-envelope",
+      "spec_refs": ["SPEC-SP-01", "SPEC-SP-04"],
+      "function": "collect_specs",
+      "description": "Empty files_envelope returns canonical v3 envelope with exact 6 keys, type='specs', provider='structured_spec_reader', status='ok', empty facts/unchecked, and zeroed pack totals.",
+      "setup": {
+        "files": {}
+      },
+      "expect": {
+        "exact_envelope_keys": ["type", "status", "provider", "unchecked", "pack", "facts"],
+        "type": "specs",
+        "status": "ok",
+        "provider": "structured_spec_reader",
+        "unchecked": [],
+        "facts": [],
+        "pack": {
+          "total_spec_files": 0,
+          "total_spec_ids": 0,
+          "top_spec_files": [],
+          "sample_spec_ids": []
+        }
+      }
+    },
+    {
+      "id": "SP-02-readonly-no-walk-no-mutation",
+      "spec_refs": ["SPEC-SP-01"],
+      "function": "collect_specs",
+      "description": "Consumes files_envelope read-only without re-walking filesystem (unlisted spec files on disk are ignored) and without mutating files_envelope.",
+      "setup": {
+        "files_on_disk": {
+          "structure_map.md": "# Map\nSPEC-MAP-01\n",
+          "specs/unlisted.md": "# Unlisted\nSPEC-UNL-99\n"
+        },
+        "files_envelope_paths": ["structure_map.md"]
+      },
+      "expect": {
+        "status": "ok",
+        "files_envelope_unchanged": true,
+        "spec_file_paths": ["structure_map.md"],
+        "spec_ids": ["SPEC-MAP-01"],
+        "pack_totals": {
+          "total_spec_files": 1,
+          "total_spec_ids": 1
+        }
+      }
+    },
+    {
+      "id": "SP-03-structured-markdown-spec-extraction",
+      "spec_refs": ["SPEC-SP-02", "SPEC-SP-04"],
+      "function": "collect_specs",
+      "description": "Matches structure_map.md, units/*/spec.md, specs/**/*.md, adr/**/*.md, docs/specs/**/*.md, and docs/adr/**/*.md; extracts deduplicated SPEC/REQ/ACC/ADR IDs with first-seen line numbers and canonical sha1[:12] fact_ids sorted deterministically.",
+      "setup": {
+        "files": {
+          "structure_map.md": "# Architecture\nSee ADR-001 and SPEC-CORE-01.\nRepeat SPEC-CORE-01 on line 3.\n",
+          "units/auth/spec.md": "# Auth\nREQ-AUTH-01 login\nACC-AUTH-02 token\n",
+          "specs/v3/protocol.md": "# Proto\nSPEC-NET-01\n",
+          "adr/0001-storage.md": "# Storage\nADR-0001-DB\n",
+          "docs/specs/api.md": "# API\nREQ-API-1\n",
+          "docs/adr/002.md": "# ADR 2\nADR-002\n"
+        }
+      },
+      "expect": {
+        "status": "ok",
+        "fact_id_no_colon": true,
+        "spec_file_count": 6,
+        "deduplicated_first_line": {
+          "path": "structure_map.md",
+          "spec_id": "SPEC-CORE-01",
+          "line": 2
+        },
+        "sorted_by": ["path", "kind", "line", "spec_id_or_empty"],
+        "pack_totals": {
+          "total_spec_files": 6,
+          "total_spec_ids": 8
+        }
+      }
+    },
+    {
+      "id": "SP-04-acceptance-json-extraction",
+      "spec_refs": ["SPEC-SP-02", "SPEC-SP-04"],
+      "function": "collect_specs",
+      "description": "Parses units/*/acceptance.json via json.loads and extracts id and spec_id strings from cases entries with deterministic sha1[:12] fact_ids.",
+      "setup": {
+        "files": {
+          "units/specs_type/acceptance.json": "{\"unit\":\"specs_type\",\"cases\":[{\"id\":\"ACC-SP-01\",\"spec_id\":\"SPEC-SP-01\"},{\"id\":\"ACC-SP-02\",\"spec_id\":\"SPEC-SP-01\"}]}"
+        }
+      },
+      "expect": {
+        "status": "ok",
+        "spec_file_fact": {
+          "kind": "spec_file",
+          "path": "units/specs_type/acceptance.json",
+          "id_count": 3
+        },
+        "extracted_spec_ids": ["ACC-SP-01", "ACC-SP-02", "SPEC-SP-01"],
+        "pack_totals": {
+          "total_spec_files": 1,
+          "total_spec_ids": 3
+        }
+      }
+    },
+    {
+      "id": "SP-05-ignore-source-todo-symlinks-and-non-spec-docs",
+      "spec_refs": ["SPEC-SP-02", "SPEC-SP-03"],
+      "function": "collect_specs",
+      "description": "Ignores source code TODO/FIXME comments, symlinks, and non-spec files (README.md, units/*/design.md) without emitting TODO facts, unchecked entries, or spec-drift blocker verdicts.",
+      "setup": {
+        "files": {
+          "app.py": "# TODO: implement SPEC-FAKE-01\n# FIXME: broken\n",
+          "src/engine.c": "// TODO: REQ-FAKE-02\n",
+          "README.md": "Mentions SPEC-DOC-99\n",
+          "units/auth/design.md": "Design for SPEC-AUTH-01\n",
+          "units/auth/spec.md": "# Auth\nSPEC-AUTH-01\n"
+        },
+        "symlink_entries": [
+          {"path": "specs/link.md", "ext": ".md", "is_symlink": true}
+        ]
+      },
+      "expect": {
+        "status": "ok",
+        "unchecked": [],
+        "spec_file_paths": ["units/auth/spec.md"],
+        "spec_ids": ["SPEC-AUTH-01"],
+        "no_todo_or_drift_facts": true,
+        "pack_totals": {
+          "total_spec_files": 1,
+          "total_spec_ids": 1
+        }
+      }
+    },
+    {
+      "id": "SP-06-malformed-json-and-unreadable-file-partial",
+      "spec_refs": ["SPEC-SP-03"],
+      "function": "collect_specs",
+      "description": "Malformed acceptance.json and unreadable/missing spec file do not crash; both are disclosed in unchecked sorted by (item, reason), and alongside a valid spec file status is 'partial'.",
+      "setup": {
+        "files_on_disk": {
+          "structure_map.md": "# Map\nSPEC-OK-01\n",
+          "units/bad/acceptance.json": "{not valid json"
+        },
+        "files_envelope_paths": [
+          "structure_map.md",
+          "units/bad/acceptance.json",
+          "specs/missing.md"
+        ]
+      },
+      "expect": {
+        "status": "partial",
+        "spec_file_paths": ["structure_map.md"],
+        "unchecked_items_ordered": [
+          "specs/missing.md",
+          "units/bad/acceptance.json"
+        ],
+        "pack_totals": {
+          "total_spec_files": 1,
+          "total_spec_ids": 1
+        }
+      }
+    },
+    {
+      "id": "SP-07-all-spec-files-failed-unavailable",
+      "spec_refs": ["SPEC-SP-03"],
+      "function": "collect_specs",
+      "description": "When zero spec files succeed and unchecked is non-empty (e.g. invalid JSON root type and missing markdown spec), status is 'unavailable' with empty facts.",
+      "setup": {
+        "files_on_disk": {
+          "units/bad/acceptance.json": "[\"not-an-object\"]"
+        },
+        "files_envelope_paths": [
+          "adr/missing.md",
+          "units/bad/acceptance.json"
+        ]
+      },
+      "expect": {
+        "status": "unavailable",
+        "facts": [],
+        "unchecked_items_ordered": [
+          "adr/missing.md",
+          "units/bad/acceptance.json"
+        ],
+        "pack_totals": {
+          "total_spec_files": 0,
+          "total_spec_ids": 0
+        }
+      }
+    },
+    {
+      "id": "SP-08-pack-top-k-and-tiebreak",
+      "spec_refs": ["SPEC-SP-04"],
+      "function": "collect_specs",
+      "description": "When >10 spec files and >10 unique spec IDs exist, top_spec_files and sample_spec_ids are each capped at 10 with (-id_count, path) and ascending ID order while exact totals remain complete.",
+      "setup": {
+        "generated": "12 spec files under specs/ with 15 distinct SPEC-XX IDs and tied id_counts to verify (-id_count, path) ordering and K <= 10."
+      },
+      "expect": {
+        "status": "ok",
+        "pack_max_list_len": 10,
+        "pack_max_bytes": 4096,
+        "pack_totals": {
+          "total_spec_files": 12,
+          "total_spec_ids": 15
+        },
+        "top_spec_files_sorted_desc_count_asc_path": true,
+        "sample_spec_ids_sorted_asc": true
+      }
+    },
+    {
+      "id": "SP-09-pack-byte-budget-deterministic-backoff",
+      "spec_refs": ["SPEC-SP-04"],
+      "function": "collect_specs",
+      "description": "Long spec file paths and long spec IDs exceeding 4096 bytes compact UTF-8 JSON trigger deterministic tail backoff on sample_spec_ids first, then top_spec_files, while preserving exact totals.",
+      "setup": {
+        "generated": "10 spec files under specs/ with ~450-byte relative paths each containing a ~120-byte SPEC-LONG-... ID so untrimmed pack exceeds 4096 bytes."
+      },
+      "expect": {
+        "status": "ok",
+        "pack_max_bytes": 4096,
+        "pack_max_list_len": 10,
+        "sample_spec_ids_trimmed_before_top_spec_files": true,
+        "exact_totals_preserved": true
+      }
+    },
+    {
+      "id": "SP-10-invalid-repo-root-raises",
+      "spec_refs": ["SPEC-SP-01"],
+      "function": "collect_specs",
+      "description": "Missing, empty, or non-directory repo_root raises ValueError.",
+      "kwargs": {
+        "repo_root": "/nonexistent/path/for/zhiyimap_sp_10"
+      },
+      "raises": "ValueError"
+    },
+    {
+      "id": "SP-11-invalid-files-envelope-raises",
+      "spec_refs": ["SPEC-SP-01"],
+      "function": "collect_specs",
+      "description": "Non-dict files_envelope, wrong type (type != 'files'), non-list facts, or malformed fact entry raises ValueError.",
+      "kwargs": {
+        "files_envelope": {
+          "type": "symbols",
+          "facts": []
+        }
+      },
+      "raises": "ValueError"
+    }
+  ]
+}

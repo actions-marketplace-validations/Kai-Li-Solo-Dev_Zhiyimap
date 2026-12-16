@@ -1,0 +1,251 @@
+{
+  "unit": "imports_type",
+  "spec_version": "v3.0",
+  "target_module": "zhiyimap/types/imports_type.py",
+  "properties": [
+    {
+      "id": "PROP-IT-01",
+      "description": "Serialized compact UTF-8 JSON of pack is always <= 4096 bytes and top_fan_in/top_fan_out each have <= 10 items."
+    },
+    {
+      "id": "PROP-IT-02",
+      "description": "Every fact_id equals hashlib.sha1(f\"{data['path']}->{data['target']}\".encode('utf-8')).hexdigest()[:12], is 12 lowercase hex chars, and contains no ':' character."
+    },
+    {
+      "id": "PROP-IT-03",
+      "description": "facts are strictly sorted ascending by (data['path'], data['target']) with unique (path, target) pairs, and files_envelope is never mutated."
+    }
+  ],
+  "cases": [
+    {
+      "id": "IT-01-empty-files-envelope",
+      "spec_refs": ["SPEC-IT-01", "SPEC-IT-04"],
+      "function": "collect_imports",
+      "description": "Empty files_envelope returns canonical v3 envelope with exact 6 keys, type='imports', provider='python.ast', status='ok', empty facts/unchecked, and zeroed pack totals.",
+      "setup": {
+        "files": {}
+      },
+      "expect": {
+        "exact_envelope_keys": ["type", "status", "provider", "unchecked", "pack", "facts"],
+        "type": "imports",
+        "status": "ok",
+        "provider": "python.ast",
+        "unchecked": [],
+        "facts": [],
+        "pack": {
+          "total_edges": 0,
+          "parsed_files": 0,
+          "unique_targets": 0,
+          "top_fan_in": [],
+          "top_fan_out": []
+        }
+      }
+    },
+    {
+      "id": "IT-02-readonly-no-walk-no-mutation",
+      "spec_refs": ["SPEC-IT-01"],
+      "function": "collect_imports",
+      "description": "Consumes files_envelope read-only without re-walking filesystem (unlisted .py file on disk is ignored) and without mutating files_envelope.",
+      "setup": {
+        "files_on_disk": {
+          "listed.py": "import json\n",
+          "unlisted.py": "import os\n"
+        },
+        "files_envelope_paths": ["listed.py"]
+      },
+      "expect": {
+        "status": "ok",
+        "files_envelope_unchanged": true,
+        "fact_pairs_ordered": [["listed.py", "json"]],
+        "pack_totals": {
+          "total_edges": 1,
+          "parsed_files": 1,
+          "unique_targets": 1
+        }
+      }
+    },
+    {
+      "id": "IT-03-import-and-from-import-extraction",
+      "spec_refs": ["SPEC-IT-02", "SPEC-IT-04"],
+      "function": "collect_imports",
+      "description": "Extracts ast.Import aliases and ast.ImportFrom absolute/relative targets with canonical sha1[:12] fact_ids, deterministic sorting, and direct compatibility with catalog_query_core.find_importers.",
+      "setup": {
+        "files": {
+          "pkg/mod.py": "import os, sys as system\nfrom pathlib import Path\nfrom . import helpers\nfrom ..core import engine\n"
+        }
+      },
+      "expect": {
+        "status": "ok",
+        "fact_id_formula": "hashlib.sha1(f'{posix_path}->{target}'.encode('utf-8')).hexdigest()[:12]",
+        "fact_id_no_colon": true,
+        "edges": [
+          {"path": "pkg/mod.py", "target": ".", "kind": "from_import", "line": 3},
+          {"path": "pkg/mod.py", "target": "..core", "kind": "from_import", "line": 4},
+          {"path": "pkg/mod.py", "target": "os", "kind": "import", "line": 1},
+          {"path": "pkg/mod.py", "target": "pathlib", "kind": "from_import", "line": 2},
+          {"path": "pkg/mod.py", "target": "sys", "kind": "import", "line": 1}
+        ],
+        "find_importers_matches": {
+          "pathlib": ["pkg/mod.py"],
+          "..core": ["pkg/mod.py"]
+        }
+      }
+    },
+    {
+      "id": "IT-04-duplicate-target-keeps-earliest-line",
+      "spec_refs": ["SPEC-IT-02"],
+      "function": "collect_imports",
+      "description": "Duplicate imports of the same target in one file (including nested inside a function) deduplicate to one fact keeping the earliest line number.",
+      "setup": {
+        "files": {
+          "dup.py": "def f():\n    import json\n\nfrom json import loads\nimport json\n"
+        }
+      },
+      "expect": {
+        "status": "ok",
+        "edges": [
+          {"path": "dup.py", "target": "json", "kind": "import", "line": 2}
+        ],
+        "pack_totals": {
+          "total_edges": 1,
+          "parsed_files": 1,
+          "unique_targets": 1
+        }
+      }
+    },
+    {
+      "id": "IT-05-symlinks-and-non-code-skipped",
+      "spec_refs": ["SPEC-IT-02", "SPEC-IT-03"],
+      "function": "collect_imports",
+      "description": "Symlink entries (even .py or .c) and non-code files (.md, .json) are skipped without parsing or recording in unchecked.",
+      "setup": {
+        "files": {
+          "app.py": "import math\n",
+          "README.md": "# docs\n",
+          "config.json": "{}\n"
+        },
+        "symlink_entries": [
+          {"path": "link.py", "ext": ".py", "is_symlink": true},
+          {"path": "link.c", "ext": ".c", "is_symlink": true}
+        ]
+      },
+      "expect": {
+        "status": "ok",
+        "unchecked": [],
+        "fact_pairs_ordered": [["app.py", "math"]],
+        "pack_totals": {
+          "total_edges": 1,
+          "parsed_files": 1,
+          "unique_targets": 1
+        }
+      }
+    },
+    {
+      "id": "IT-06-non-python-code-no-regex-partial",
+      "spec_refs": ["SPEC-IT-03"],
+      "function": "collect_imports",
+      "description": "Non-symlink non-Python code files (.c, .cu, .rs, .ts, .glsl, etc.) are disclosed in unchecked with reason 'no_language_provider:<ext>' without regex parsing; alongside a valid .py file status is 'partial'.",
+      "setup": {
+        "files": {
+          "main.py": "import ast\n",
+          "native/kernel.cu": "#include <cuda_runtime.h>\n",
+          "native/helper.c": "#include <stdio.h>\n",
+          "web/index.ts": "import x from 'y';\n"
+        }
+      },
+      "expect": {
+        "status": "partial",
+        "fact_pairs_ordered": [["main.py", "ast"]],
+        "unchecked_ordered": [
+          {"item": "native/helper.c", "reason": "no_language_provider:.c"},
+          {"item": "native/kernel.cu", "reason": "no_language_provider:.cu"},
+          {"item": "web/index.ts", "reason": "no_language_provider:.ts"}
+        ],
+        "pack_totals": {
+          "total_edges": 1,
+          "parsed_files": 1,
+          "unique_targets": 1
+        }
+      }
+    },
+    {
+      "id": "IT-07-syntax-error-and-oserror-unchecked-unavailable",
+      "spec_refs": ["SPEC-IT-03"],
+      "function": "collect_imports",
+      "description": "Python SyntaxError and missing-file OSError are recorded in unchecked without crashing; when zero .py files succeed and unchecked is non-empty, status is 'unavailable'.",
+      "setup": {
+        "files_on_disk": {
+          "broken.py": "def bad(:\n"
+        },
+        "files_envelope_paths": ["broken.py", "missing.py"]
+      },
+      "expect": {
+        "status": "unavailable",
+        "facts": [],
+        "unchecked_items_ordered": ["broken.py", "missing.py"],
+        "pack_totals": {
+          "total_edges": 0,
+          "parsed_files": 0,
+          "unique_targets": 0
+        }
+      }
+    },
+    {
+      "id": "IT-08-pack-top-k-and-tiebreak",
+      "spec_refs": ["SPEC-IT-04"],
+      "function": "collect_imports",
+      "description": "When >10 files and >10 targets exist, top_fan_in and top_fan_out are each capped at 10 sorted by (-count, key) while exact totals remain complete.",
+      "setup": {
+        "generated": "12 Python files importing 12 distinct targets with tie counts to verify (-count, key) ordering and K <= 10."
+      },
+      "expect": {
+        "status": "ok",
+        "pack_max_list_len": 10,
+        "pack_max_bytes": 4096,
+        "pack_totals": {
+          "parsed_files": 12,
+          "unique_targets": 12
+        },
+        "sorted_by_desc_count_asc_key": true
+      }
+    },
+    {
+      "id": "IT-09-pack-byte-budget-deterministic-backoff",
+      "spec_refs": ["SPEC-IT-04"],
+      "function": "collect_imports",
+      "description": "Long file paths and long target names that would exceed 4096 bytes compact UTF-8 JSON trigger deterministic tail trimming of top_fan_out first, then top_fan_in, while preserving exact totals.",
+      "setup": {
+        "generated": "10 Python files with ~450-byte relative paths each importing a ~100-byte dotted module name so un-trimmed pack exceeds 4096 bytes."
+      },
+      "expect": {
+        "status": "ok",
+        "pack_max_bytes": 4096,
+        "top_fan_out_trimmed_before_top_fan_in": true,
+        "exact_totals_preserved": true
+      }
+    },
+    {
+      "id": "IT-10-invalid-repo-root-raises",
+      "spec_refs": ["SPEC-IT-01"],
+      "function": "collect_imports",
+      "description": "Missing, empty, or non-directory repo_root raises ValueError.",
+      "kwargs": {
+        "repo_root": "/nonexistent/path/for/zhiyimap_it_10"
+      },
+      "raises": "ValueError"
+    },
+    {
+      "id": "IT-11-invalid-files-envelope-raises",
+      "spec_refs": ["SPEC-IT-01"],
+      "function": "collect_imports",
+      "description": "Non-dict files_envelope, wrong type (type != 'files'), non-list facts, or malformed fact entry raises ValueError.",
+      "kwargs": {
+        "files_envelope": {
+          "type": "symbols",
+          "facts": []
+        }
+      },
+      "raises": "ValueError"
+    }
+  ]
+}

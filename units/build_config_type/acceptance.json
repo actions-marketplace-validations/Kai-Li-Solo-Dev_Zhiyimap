@@ -1,0 +1,33 @@
+{
+  "unit": "build_config_type",
+  "cases": [
+    {
+      "id": "ACC-BC-01",
+      "kind": "executable",
+      "spec_id": "SPEC-BC-01",
+      "description": "collect_build_config consumes files_envelope read-only and returns canonical v3 envelope with type='build_config'.",
+      "command": "pytest tests/test_build_config_type.py -q"
+    },
+    {
+      "id": "ACC-BC-02",
+      "kind": "executable",
+      "spec_id": "SPEC-BC-02",
+      "description": "Parses pyproject.toml, package.json, Cargo.toml via stdlib tomllib/json and records __main__.py entrypoints with deterministic sha1_12 fact_ids.",
+      "command": "pytest tests/test_build_config_type.py -q"
+    },
+    {
+      "id": "ACC-BC-03",
+      "kind": "executable",
+      "spec_id": "SPEC-BC-03",
+      "description": "Discloses unstructured build files and malformed manifests in unchecked without regex guessing and sets ok/partial/unavailable accurately.",
+      "command": "pytest tests/test_build_config_type.py -q"
+    },
+    {
+      "id": "ACC-BC-04",
+      "kind": "executable",
+      "spec_id": "SPEC-BC-04",
+      "description": "pack stays <= 4096 bytes with list fields <= 10, exact totals, and deterministic backoff.",
+      "command": "pytest tests/test_build_config_type.py -q"
+    }
+  ]
+}

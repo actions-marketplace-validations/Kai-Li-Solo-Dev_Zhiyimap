@@ -1,0 +1,33 @@
+{
+  "unit": "git_history_type",
+  "cases": [
+    {
+      "id": "ACC-GH-01",
+      "kind": "executable",
+      "spec_id": "SPEC-GH-01",
+      "description": "Validates repo_root and max_commits and returns status='unavailable' cleanly when git is missing, not a git repo, or has no commits.",
+      "command": "pytest tests/test_git_history_type.py -q"
+    },
+    {
+      "id": "ACC-GH-02",
+      "kind": "executable",
+      "spec_id": "SPEC-GH-02",
+      "description": "Computes deterministic file_churn and cochange_pair facts with unprefixed sha1_12 fact_ids and skips >20-file commits for cochange.",
+      "command": "pytest tests/test_git_history_type.py -q"
+    },
+    {
+      "id": "ACC-GH-03",
+      "kind": "executable",
+      "spec_id": "SPEC-GH-03",
+      "description": "Discloses shallow repository and commit window cap honestly in unchecked and sets status to partial.",
+      "command": "pytest tests/test_git_history_type.py -q"
+    },
+    {
+      "id": "ACC-GH-04",
+      "kind": "executable",
+      "spec_id": "SPEC-GH-04",
+      "description": "pack stays <= 4096 bytes with top_churn_files <= 10 and top_cochange_pairs <= 10, deterministic backoff, and zero risk labels.",
+      "command": "pytest tests/test_git_history_type.py -q"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "unit": "citation_verify_core",
+  "cases": [
+    {
+      "id": "ACC-CVC-01",
+      "kind": "executable",
+      "spec_id": "SPEC-CVC-01",
+      "description": "verify_citations validates v3 catalog, text type, and non-negative non-bool min_citations fail-closed.",
+      "command": "pytest tests/test_citation_verify_core.py -q"
+    },
+    {
+      "id": "ACC-CVC-02",
+      "kind": "executable",
+      "spec_id": "SPEC-CVC-02",
+      "description": "Extracts [type:fact_id] tokens outside fenced code blocks and detects malformed citation tokens.",
+      "command": "pytest tests/test_citation_verify_core.py -q"
+    },
+    {
+      "id": "ACC-CVC-03",
+      "kind": "executable",
+      "spec_id": "SPEC-CVC-03",
+      "description": "Verifies exact existence against catalog['types'][type]['facts'] and distinguishes unknown_type vs unknown_fact_id.",
+      "command": "pytest tests/test_citation_verify_core.py -q"
+    },
+    {
+      "id": "ACC-CVC-04",
+      "kind": "executable",
+      "spec_id": "SPEC-CVC-04",
+      "description": "Returns deterministic ok/valid/missing/malformed summary honoring min_citations without imposing report layout rules.",
+      "command": "pytest tests/test_citation_verify_core.py -q"
+    }
+  ]
+}

@@ -1,0 +1,107 @@
+[
+  {
+    "name": "collect_tests",
+    "visibility": "public",
+    "cc": 3,
+    "nesting": 1,
+    "lines": 24
+  },
+  {
+    "name": "_validate_envelope",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 1,
+    "lines": 12
+  },
+  {
+    "name": "_extract_file_meta",
+    "visibility": "helper",
+    "cc": 5,
+    "nesting": 1,
+    "lines": 14
+  },
+  {
+    "name": "_extract_symbol_meta",
+    "visibility": "helper",
+    "cc": 6,
+    "nesting": 1,
+    "lines": 16
+  },
+  {
+    "name": "_is_test_filename",
+    "visibility": "helper",
+    "cc": 5,
+    "nesting": 1,
+    "lines": 10
+  },
+  {
+    "name": "_is_test_file",
+    "visibility": "helper",
+    "cc": 5,
+    "nesting": 1,
+    "lines": 12
+  },
+  {
+    "name": "_compute_fact_id",
+    "visibility": "helper",
+    "cc": 1,
+    "nesting": 0,
+    "lines": 4
+  },
+  {
+    "name": "_index_test_symbols",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 2,
+    "lines": 12
+  },
+  {
+    "name": "_make_test_file_fact",
+    "visibility": "helper",
+    "cc": 1,
+    "nesting": 0,
+    "lines": 14
+  },
+  {
+    "name": "_make_test_case_fact",
+    "visibility": "helper",
+    "cc": 1,
+    "nesting": 0,
+    "lines": 15
+  },
+  {
+    "name": "_process_file_entry",
+    "visibility": "helper",
+    "cc": 5,
+    "nesting": 1,
+    "lines": 22
+  },
+  {
+    "name": "_fact_sort_key",
+    "visibility": "helper",
+    "cc": 1,
+    "nesting": 0,
+    "lines": 10
+  },
+  {
+    "name": "_pack_byte_size",
+    "visibility": "helper",
+    "cc": 1,
+    "nesting": 0,
+    "lines": 6
+  },
+  {
+    "name": "_trim_pack_to_budget",
+    "visibility": "helper",
+    "cc": 3,
+    "nesting": 1,
+    "lines": 8
+  },
+  {
+    "name": "_build_pack",
+    "visibility": "helper",
+    "cc": 2,
+    "nesting": 1,
+    "lines": 16
+  }
+]

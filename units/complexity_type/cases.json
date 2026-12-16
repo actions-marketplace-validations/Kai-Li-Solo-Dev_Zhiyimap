@@ -1,0 +1,263 @@
+{
+  "unit": "complexity_type",
+  "spec_version": "v3.0",
+  "target_module": "zhiyimap/types/complexity_type.py",
+  "properties": [
+    {
+      "id": "PROP-CT-01",
+      "description": "Serialized compact UTF-8 JSON of pack is always <= 4096 bytes, top_cc has <= 10 entries, and pack/facts contain zero risk or severity keys."
+    },
+    {
+      "id": "PROP-CT-02",
+      "description": "Every fact_id equals hashlib.sha1(f'{path}:{qualname}'.encode('utf-8')).hexdigest()[:12], is 12 lowercase hex chars, and contains no ':' character."
+    },
+    {
+      "id": "PROP-CT-03",
+      "description": "facts are strictly sorted by (-cc, -lines, path, qualname) and files_envelope is never mutated during collect_complexity."
+    }
+  ],
+  "cases": [
+    {
+      "id": "CT-01-empty-files-envelope-ok",
+      "spec_refs": ["SPEC-CT-01", "SPEC-CT-03", "SPEC-CT-04"],
+      "function": "collect_complexity",
+      "description": "Empty files_envelope returns canonical 6-key v3 envelope with type='complexity', provider='python.ast', status='ok', empty facts/unchecked, and zeroed pack totals without mutating files_envelope.",
+      "setup": {
+        "files": {},
+        "files_envelope": {
+          "type": "files",
+          "status": "ok",
+          "provider": "os.walk",
+          "unchecked": [],
+          "pack": {},
+          "facts": []
+        }
+      },
+      "expect": {
+        "exact_envelope_keys": ["type", "status", "provider", "unchecked", "pack", "facts"],
+        "type": "complexity",
+        "status": "ok",
+        "provider": "python.ast",
+        "unchecked": [],
+        "facts": [],
+        "pack": {
+          "total_functions": 0,
+          "parsed_files": 0,
+          "max_cc": 0,
+          "max_nesting": 0,
+          "max_lines": 0,
+          "top_cc": []
+        },
+        "files_envelope_unmutated": true
+      }
+    },
+    {
+      "id": "CT-02-readonly-no-filesystem-walk",
+      "spec_refs": ["SPEC-CT-01"],
+      "function": "collect_complexity",
+      "description": "collect_complexity only parses .py files listed in files_envelope['facts']; unlisted .py files present on disk are ignored and files_envelope is unchanged.",
+      "setup": {
+        "files": {
+          "listed.py": "def alpha():\n    return 1\n",
+          "unlisted.py": "def secret():\n    return 2\n"
+        },
+        "files_envelope_paths": ["listed.py"]
+      },
+      "expect": {
+        "status": "ok",
+        "fact_qualnames": [["listed.py", "alpha"]],
+        "parsed_files": 1,
+        "files_envelope_unmutated": true
+      }
+    },
+    {
+      "id": "CT-03-top-level-and-class-methods-metrics-and-sha1",
+      "spec_refs": ["SPEC-CT-02", "SPEC-CT-04"],
+      "function": "collect_complexity",
+      "description": "Computes exact cc, nesting, lines, line, and unprefixed sha1_12 fact_id for top-level sync/async functions and direct ClassDef sync/async methods, sorted by (-cc, -lines, path, qualname).",
+      "setup": {
+        "files": {
+          "pkg/mod.py": "def simple():\n    return 42\n\nasync def fetch(items, flag):\n    total = 0\n    for x in items:\n        if x > 0 and flag:\n            total += x\n    return total\n\nclass Worker:\n    def run(self, a, b):\n        try:\n            with open('x') as f:\n                return a if b else f\n        except OSError:\n            return None\n\n    async def ping(self):\n        return True\n"
+        }
+      },
+      "expect": {
+        "status": "ok",
+        "fact_id_formula": "hashlib.sha1(f'{path}:{qualname}'.encode('utf-8')).hexdigest()[:12]",
+        "fact_id_no_colon": true,
+        "expected_facts_ordered": [
+          {"path": "pkg/mod.py", "qualname": "Worker.run", "line": 12, "cc": 4, "nesting": 2, "lines": 6},
+          {"path": "pkg/mod.py", "qualname": "fetch", "line": 4, "cc": 4, "nesting": 2, "lines": 6},
+          {"path": "pkg/mod.py", "qualname": "Worker.ping", "line": 19, "cc": 1, "nesting": 0, "lines": 2},
+          {"path": "pkg/mod.py", "qualname": "simple", "line": 1, "cc": 1, "nesting": 0, "lines": 2}
+        ],
+        "pack_totals": {
+          "total_functions": 4,
+          "parsed_files": 1,
+          "max_cc": 4,
+          "max_nesting": 2,
+          "max_lines": 6
+        }
+      }
+    },
+    {
+      "id": "CT-04-all-branch-nodes-and-flat-elif-nesting",
+      "spec_refs": ["SPEC-CT-02"],
+      "function": "collect_complexity",
+      "description": "Counts While, AsyncFor, AsyncWith, comprehension ifs, MatchCase, and multi-operand BoolOp accurately; chained elif stays at parent if nesting depth.",
+      "setup": {
+        "files": {
+          "branches.py": "def classify(x, y, z, items):\n    vals = [i for i in items if i > 0 if i < 10]\n    if x == 1:\n        return 1\n    elif x == 2:\n        return 2\n    elif x == 3:\n        return 3\n    else:\n        return 0\n\ndef matcher(val, a, b, c):\n    match val:\n        case 1:\n            return a and b and c\n        case 2:\n            while val > 0:\n                val -= 1\n            return val\n        case _:\n            return 0\n"
+        }
+      },
+      "expect": {
+        "status": "ok",
+        "expected_metrics": {
+          "branches.py:classify": {"cc": 6, "nesting": 1},
+          "branches.py:matcher": {"cc": 7, "nesting": 2}
+        }
+      }
+    },
+    {
+      "id": "CT-05-nested-inner-function-not-double-counted",
+      "spec_refs": ["SPEC-CT-02"],
+      "function": "collect_complexity",
+      "description": "KP2a pinned invariant: nested inner functions and nested classes inside an outer function are neither emitted as separate facts nor double-counted in the outer function's cc or nesting.",
+      "setup": {
+        "files": {
+          "nested.py": "def outer(x):\n    def inner(y):\n        if y > 0:\n            for i in range(y):\n                if i % 2 == 0:\n                    return i\n        return 0\n    if x:\n        return inner(x)\n    return 0\n"
+        }
+      },
+      "expect": {
+        "status": "ok",
+        "fact_count": 1,
+        "expected_facts_ordered": [
+          {"path": "nested.py", "qualname": "outer", "line": 1, "cc": 2, "nesting": 1, "lines": 10}
+        ]
+      }
+    },
+    {
+      "id": "CT-06-non-python-code-unchecked-partial-status",
+      "spec_refs": ["SPEC-CT-03", "SPEC-CT-04"],
+      "function": "collect_complexity",
+      "description": "Mixed Python and non-Python code files (.c, .cu, .rs, .ts, .gd, .glsl) disclose each non-Python code file in unchecked with reason 'no_language_provider:<ext>' without regex parsing, ignore .md/.json, and set status='partial'.",
+      "setup": {
+        "files": {
+          "app.py": "def ok():\n    return 1\n",
+          "src/kernel.cu": "__global__ void k() { if (1) {} }\n",
+          "src/engine.c": "int main() { return 0; }\n",
+          "src/lib.rs": "fn f() {}\n",
+          "README.md": "# docs\n"
+        }
+      },
+      "expect": {
+        "status": "partial",
+        "parsed_files": 1,
+        "fact_count": 1,
+        "unchecked_ordered": [
+          {"item": "src/engine.c", "reason": "no_language_provider:.c"},
+          {"item": "src/kernel.cu", "reason": "no_language_provider:.cu"},
+          {"item": "src/lib.rs", "reason": "no_language_provider:.rs"}
+        ]
+      }
+    },
+    {
+      "id": "CT-07-only-non-python-code-unavailable-status",
+      "spec_refs": ["SPEC-CT-03"],
+      "function": "collect_complexity",
+      "description": "When zero .py files succeed and at least one non-Python code file is disclosed in unchecked, status MUST be 'unavailable'.",
+      "setup": {
+        "files": {
+          "main.go": "package main\nfunc main() {}\n",
+          "shader.hlsl": "float4 main() : SV_Target { return 0; }\n"
+        }
+      },
+      "expect": {
+        "status": "unavailable",
+        "parsed_files": 0,
+        "facts": [],
+        "unchecked_ordered": [
+          {"item": "main.go", "reason": "no_language_provider:.go"},
+          {"item": "shader.hlsl", "reason": "no_language_provider:.hlsl"}
+        ]
+      }
+    },
+    {
+      "id": "CT-08-python-syntax-error-and-os-error-unchecked",
+      "spec_refs": ["SPEC-CT-03"],
+      "function": "collect_complexity",
+      "description": "Python SyntaxError and missing-file OSError on .py entries in files_envelope are recorded in unchecked without crashing; status is 'partial' if another .py file succeeded or 'unavailable' if none succeeded.",
+      "setup": {
+        "files": {
+          "good.py": "def fine():\n    return 1\n",
+          "broken.py": "def bad(:\n    pass\n"
+        },
+        "extra_envelope_missing_py": ["vanished.py"]
+      },
+      "expect": {
+        "status": "partial",
+        "parsed_files": 1,
+        "fact_qualnames": [["good.py", "fine"]],
+        "unchecked_items": ["broken.py", "vanished.py"]
+      }
+    },
+    {
+      "id": "CT-09-symlinks-skipped",
+      "spec_refs": ["SPEC-CT-02", "SPEC-CT-03"],
+      "function": "collect_complexity",
+      "description": "Entries in files_envelope with is_symlink=True (both .py and non-Python code extensions like .c) are skipped and neither parsed nor added to unchecked.",
+      "setup": {
+        "files": {
+          "real.py": "def real_fn():\n    return 1\n"
+        },
+        "symlink_entries": [
+          {"path": "link.py", "ext": ".py", "is_symlink": true},
+          {"path": "link.c", "ext": ".c", "is_symlink": true}
+        ]
+      },
+      "expect": {
+        "status": "ok",
+        "parsed_files": 1,
+        "fact_qualnames": [["real.py", "real_fn"]],
+        "unchecked": []
+      }
+    },
+    {
+      "id": "CT-10-pack-top-k-cap-and-byte-budget-backoff",
+      "spec_refs": ["SPEC-CT-04"],
+      "function": "collect_complexity",
+      "description": "When >10 functions exist with very long POSIX paths/qualnames that would push pack over 4096 bytes, top_cc is capped at <= 10 and deterministically tail-trimmed until compact UTF-8 JSON <= 4096 bytes while preserving exact totals and zero severity keys.",
+      "setup": {
+        "generated": "12 functions across deeply nested ~450-byte POSIX paths so 10-item top_cc exceeds 4096 bytes."
+      },
+      "expect": {
+        "status": "ok",
+        "pack_max_list_len": 10,
+        "pack_max_bytes": 4096,
+        "exact_totals_preserved": true,
+        "top_cc_strictly_trimmed_from_tail": true,
+        "forbidden_keys_absent": ["risk", "severity", "tier", "grade", "level"]
+      }
+    },
+    {
+      "id": "CT-11-invalid-repo-root-raises",
+      "spec_refs": ["SPEC-CT-01"],
+      "function": "collect_complexity",
+      "description": "Empty, missing, or non-directory repo_root raises ValueError.",
+      "kwargs": {
+        "repo_root": "/nonexistent/path/for/zhiyimap_ct_11",
+        "files_envelope": {"type": "files", "facts": []}
+      },
+      "raises": "ValueError"
+    },
+    {
+      "id": "CT-12-invalid-files-envelope-raises",
+      "spec_refs": ["SPEC-CT-01"],
+      "function": "collect_complexity",
+      "description": "Wrong files_envelope['type'] (e.g., 'symbols'), non-dict envelope, or non-list facts raises ValueError.",
+      "kwargs": {
+        "files_envelope": {"type": "symbols", "facts": []}
+      },
+      "raises": "ValueError"
+    }
+  ]
+}

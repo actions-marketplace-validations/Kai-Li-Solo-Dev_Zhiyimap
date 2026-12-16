@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "zhiyimap"
-version = "2.2.0"
-description = "Pre-work repository map for humans and AI agents — deterministic, zero-LLM static scanner in pure Python 3.11+ stdlib."
+version = "3.0.1"
+description = "Deterministic repository fact collector and two-level query index (Packs + Drill-Up) for humans and AI agents — pure Python 3.11+ stdlib."
 readme = "README.md"
 license = "Apache-2.0"
 requires-python = ">=3.11"
@@ -29,11 +29,11 @@ Repository = "https://github.com/Kai-Li-Solo-Dev/Zhiyimap"
 Issues = "https://github.com/Kai-Li-Solo-Dev/Zhiyimap/issues"
 
 [project.scripts]
-zhiyimap = "zhiyimap:main"
+zhiyimap = "zhiyimap.cli:main"
 
 [tool.setuptools]
-packages = ["zhiyimap", "zhiyimap.units"]
+packages = ["zhiyimap", "zhiyimap.types", "zhiyimap.core"]
 
 [tool.pytest.ini_options]
-pythonpath = ["zhiyimap/units", "."]
+pythonpath = ["."]
 testpaths = ["tests"]

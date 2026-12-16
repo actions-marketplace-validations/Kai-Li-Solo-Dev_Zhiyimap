@@ -1,134 +1,180 @@
+"""End-to-end tests for Zhiyimap v3 Layer 3 CLI (`zhiyimap/cli.py`)."""
+
+from __future__ import annotations
+
 import json
-import pathlib
-import shutil
-import subprocess
-import sys
+from pathlib import Path
 
-from zhiyimap import cli
+from zhiyimap.cli import REGISTERED_TYPES, main
 
 
-def _run_cli(args: list[str], cwd: pathlib.Path) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        [sys.executable, "-m", "zhiyimap", *args],
-        cwd=str(cwd),
-        capture_output=True,
-        text=True,
-        check=False,
+def _make_sample_repo(tmp_path: Path) -> Path:
+    repo = tmp_path / "sample_repo"
+    (repo / "pkg").mkdir(parents=True)
+    (repo / "tests").mkdir(parents=True)
+    (repo / "pkg" / "__init__.py").write_text("", encoding="utf-8")
+    (repo / "pkg" / "core.py").write_text(
+        "import os\n\ndef compute(x):\n    if x > 0:\n        return os.getenv('APP_MODE')\n    return None\n",
+        encoding="utf-8",
     )
-
-
-def test_cli_isolated_smoke_v22(tmp_path: pathlib.Path) -> None:
-    repo_root = pathlib.Path(__file__).resolve().parents[1]
-    temp_repo = tmp_path / "repo"
-    shutil.copytree(repo_root / "zhiyimap", temp_repo / "zhiyimap")
-    (temp_repo / "pyproject.toml").write_text(
-        (repo_root / "pyproject.toml").read_text(encoding="utf-8"), encoding="utf-8"
+    (repo / "tests" / "test_core.py").write_text(
+        "from pkg.core import compute\n\ndef test_compute():\n    assert compute(0) is None\n",
+        encoding="utf-8",
     )
-
-    cat_path = tmp_path / "catalog.json"
-    scan_res = _run_cli(["scan", str(temp_repo), "--out", str(cat_path)], cwd=repo_root)
-    assert scan_res.returncode == 0, scan_res.stderr
-    catalog = json.loads(cat_path.read_text(encoding="utf-8"))
-    assert "capabilities" in catalog
-    assert catalog["capabilities"]["unchecked_layers"] == [
-        {"layer": "git_history", "reason": "git_unavailable"}
-    ]
-
-    # Unknown subcategory exits 2 cleanly without Python traceback
-    bad_get = _run_cli(["get", "hotspots.complexty", "--catalog", str(cat_path)], cwd=repo_root)
-    assert bad_get.returncode == 2
-    assert "Traceback" not in bad_get.stderr
-    assert "hotspots.complexity" in bad_get.stderr
-
-    # 0-citation report fails by default, passes with --min-citations 0
-    uncited = tmp_path / "uncited.md"
-    uncited.write_text("# Brief\nNo citations.\n", encoding="utf-8")
-    ver_default = _run_cli(
-        ["verify-report", "--catalog", str(cat_path), "--report", str(uncited)], cwd=repo_root
+    (repo / "pyproject.toml").write_text(
+        '[project]\nname = "sample"\nversion = "0.1.0"\ndependencies = []\n',
+        encoding="utf-8",
     )
-    assert ver_default.returncode == 1
-    ver_zero = _run_cli(
-        ["verify-report", "--catalog", str(cat_path), "--report", str(uncited), "--min-citations", "0"],
-        cwd=repo_root,
+    return repo
+
+
+def test_cli_scan_packs_get_importers_and_verify(tmp_path: Path, capsys) -> None:
+    repo = _make_sample_repo(tmp_path)
+    catalog_path = tmp_path / "catalog.json"
+
+    assert main(["scan", str(repo), "-o", str(catalog_path)]) == 0
+    scan_out = json.loads(capsys.readouterr().out)
+    assert scan_out["status"] == "ok"
+    assert scan_out["types"] == len(REGISTERED_TYPES) == 11
+
+    catalog = json.loads(catalog_path.read_text(encoding="utf-8"))
+    assert catalog["schema_version"] == "3.0"
+    assert tuple(catalog["types"].keys()) == REGISTERED_TYPES
+
+    assert main(["packs", str(catalog_path)]) == 0
+    packs_out = json.loads(capsys.readouterr().out)
+    assert len(packs_out["packs"]) == 11
+
+    assert main(["get", str(catalog_path), "symbols", "--query", "compute"]) == 0
+    get_out = json.loads(capsys.readouterr().out)
+    assert get_out["total_matched"] >= 1
+
+    assert main(["search", str(catalog_path), "ci_workflows"]) == 0
+    empty_out = json.loads(capsys.readouterr().out)
+    assert empty_out["facts"] == []
+
+    assert main(["importers", str(catalog_path), "os"]) == 0
+    imp_out = json.loads(capsys.readouterr().out)
+    assert imp_out["total_matched"] == 1
+
+    first_file_id = catalog["types"]["files"]["facts"][0]["fact_id"]
+    report = tmp_path / "report.md"
+    report.write_text(f"Confirmed `[files:{first_file_id}]`.\n", encoding="utf-8")
+    assert main(["verify-report", str(catalog_path), str(report), "--min-citations", "1"]) == 0
+    ver_ok = json.loads(capsys.readouterr().out)
+    assert ver_ok["ok"] is True
+
+    bad_report = tmp_path / "bad.md"
+    bad_report.write_text("Bogus `[files:deadbeef0000]`.\n", encoding="utf-8")
+    assert main(["verify-report", str(catalog_path), str(bad_report)]) == 1
+    ver_bad = json.loads(capsys.readouterr().out)
+    assert ver_bad["ok"] is False
+
+
+def test_cli_unknown_type_fails_closed(tmp_path: Path, capsys) -> None:
+    repo = _make_sample_repo(tmp_path)
+    catalog_path = tmp_path / "catalog.json"
+    assert main(["scan", str(repo), "-o", str(catalog_path)]) == 0
+    capsys.readouterr()
+
+    assert main(["get", str(catalog_path), "symbolz"]) == 1
+    err = capsys.readouterr().err
+    assert "symbolz" in err
+
+
+def test_cli_full_scan_merges_auto_compile_commands_and_extra_intake(tmp_path: Path, capsys) -> None:
+    repo = _make_sample_repo(tmp_path)
+    (repo / "build").mkdir()
+    (repo / "build" / "compile_commands.json").write_text(
+        json.dumps([
+            {
+                "directory": "/build",
+                "file": "ggml/src/ggml-cuda/mmq.cu",
+                "command": "nvcc -arch=sm_89 -c ggml/src/ggml-cuda/mmq.cu",
+            }
+        ]),
+        encoding="utf-8",
     )
-    assert ver_zero.returncode == 0
-
-    # Malformed citation fails even with --min-citations 0
-    malformed = tmp_path / "malformed.md"
-    malformed.write_text("[hotspots.complexity:hotspots.complexity:14b7e32688aa]\n", encoding="utf-8")
-    ver_mal = _run_cli(
-        ["verify-report", "--catalog", str(cat_path), "--report", str(malformed), "--min-citations", "0"],
-        cwd=repo_root,
+    single_tag = tmp_path / "single_ctag.jsonl"
+    single_tag.write_text(
+        json.dumps({"_type": "tag", "name": "mul_mat_q", "path": "ggml/src/ggml-cuda/mmq.cu", "kind": "function", "line": 42}) + "\n",
+        encoding="utf-8",
     )
-    assert ver_mal.returncode == 1
+    unified_cat = tmp_path / "unified_catalog.json"
+    assert main(["scan", str(repo), "--intake", str(single_tag), "-o", str(unified_cat)]) == 0
+    capsys.readouterr()
 
-    # Human decide writes .intake-decisions.json in temp_repo and rejects duplicate ID
-    dec1 = _run_cli(
-        [
-            "decide",
-            "DEC-SMOKE-1",
-            "waive",
-            "--source-ref",
-            "zhiyimap/cli.py",
-            "--summary",
-            "Accept CLI scan orchestrator complexity",
-            "--repo",
-            str(temp_repo),
-        ],
-        cwd=repo_root,
+    cat = json.loads(unified_cat.read_text(encoding="utf-8"))
+    file_fid = cat["types"]["files"]["facts"][0]["fact_id"]
+    bc_fids = [f["fact_id"] for f in cat["types"]["build_config"]["facts"] if f["source_ref"] == "ggml/src/ggml-cuda/mmq.cu"]
+    sym_fids = [f["fact_id"] for f in cat["types"]["symbols"]["facts"] if f["data"].get("name") == "mul_mat_q"]
+    assert len(bc_fids) == 1
+    assert len(sym_fids) == 1
+
+    rep = tmp_path / "cross_source_brief.md"
+    rep.write_text(
+        f"File `[files:{file_fid}]`, build `[build_config:{bc_fids[0]}]`, kernel `[symbols:{sym_fids[0]}]`.\n",
+        encoding="utf-8",
     )
-    assert dec1.returncode == 0, dec1.stderr
-    dec_dup = _run_cli(
-        [
-            "decide",
-            "DEC-SMOKE-1",
-            "waive",
-            "--source-ref",
-            "zhiyimap/cli.py",
-            "--summary",
-            "Duplicate should fail",
-            "--repo",
-            str(temp_repo),
-        ],
-        cwd=repo_root,
+    assert main(["verify-report", str(unified_cat), str(rep), "--min-citations", "3"]) == 0
+    ver = json.loads(capsys.readouterr().out)
+    assert ver["ok"] is True
+
+
+def test_cli_optional_partial_scan_only(tmp_path: Path, capsys) -> None:
+    repo = _make_sample_repo(tmp_path)
+    cat_path = tmp_path / "partial.json"
+    assert main(["scan", str(repo), "--only", "files", "tests", "-o", str(cat_path)]) == 0
+    capsys.readouterr()
+
+    cat = json.loads(cat_path.read_text(encoding="utf-8"))
+    assert len(cat["types"]["files"]["facts"]) > 0
+    assert len(cat["types"]["tests"]["facts"]) > 0
+    assert cat["types"]["symbols"]["provider"] == "skipped"
+    assert cat["types"]["symbols"]["status"] == "unavailable"
+    assert cat["types"]["symbols"]["facts"] == []
+
+    assert main(["scan", str(repo), "--only", "not_a_type", "-o", str(cat_path)]) == 1
+    assert "not_a_type" in capsys.readouterr().err
+
+
+def test_cli_ingest_single_line_ctags_and_compile_commands(tmp_path: Path, capsys) -> None:
+    single_tag = tmp_path / "one_tag.jsonl"
+    single_tag.write_text(
+        json.dumps({"_type": "tag", "name": "llama_decode", "path": "src/llama.cpp", "kind": "function", "line": 120}) + "\n",
+        encoding="utf-8",
     )
-    assert dec_dup.returncode == 2
+    out_cat = tmp_path / "ingested.json"
+    assert main(["ingest", str(single_tag), "-o", str(out_cat), "--repo-name", "llama.cpp"]) == 0
+    capsys.readouterr()
+    assert main(["get", str(out_cat), "symbols", "--query", "llama_decode"]) == 0
+    assert json.loads(capsys.readouterr().out)["total_matched"] == 1
 
 
-def test_cli_small_repo_no_partial_history_and_symlink_blocked(tmp_path: pathlib.Path) -> None:
-    import subprocess
-
-    repo = tmp_path / "one_commit_repo"
+def test_cli_scan_intake_dedups_python_clears_unchecked_and_derives_cpp_tests(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = tmp_path / "mixed_repo"
     repo.mkdir()
-    (repo / "app.py").write_text("def hello() -> int:\n    return 1\n", encoding="utf-8")
-    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
-    subprocess.run(["git", "config", "user.email", "dev@example.com"], cwd=repo, check=True)
-    subprocess.run(["git", "config", "user.name", "Dev"], cwd=repo, check=True)
-    subprocess.run(["git", "add", "app.py"], cwd=repo, check=True)
-    subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=repo, check=True)
-
-    out_cat = tmp_path / "small_catalog.json"
-    assert cli.main(["scan", str(repo), "--out", str(out_cat)]) == 0
-    cat = json.loads(out_cat.read_text(encoding="utf-8"))
-    assert cat["capabilities"]["git"]["commits_observed"] == 1
-    assert cat["capabilities"]["git"]["total_commits"] == 1
-    assert cat["capabilities"]["unchecked_layers"] == []
-
-    # Symlink escaping repo must fail closed with exit code 2
-    outside = tmp_path / "secret.txt"
-    outside.write_text("outside secret", encoding="utf-8")
-    escape_link = repo / "escape.txt"
-    escape_link.symlink_to(outside)
-    rc = cli.main([
-        "decide",
-        "d_escape",
-        "waive",
-        "--source-ref",
-        "escape.txt",
-        "--summary",
-        "attempt symlink escape",
-        "--repo",
-        str(repo),
-    ])
-    assert rc == 2
-    assert not (repo / ".intake-decisions.json").exists()
+    (repo / "app.py").write_text("def py_fn():\n    return 1\n", encoding="utf-8")
+    (repo / "parser_test.cpp").write_text("void test_parse() {}\n", encoding="utf-8")
+    ctags = tmp_path / "tags.json"
+    ctags.write_text(
+        json.dumps({"_type": "tag", "name": "py_fn", "path": "app.py", "kind": "function", "line": 1})
+        + "\n"
+        + json.dumps({"_type": "tag", "name": "test_parse", "path": "parser_test.cpp", "kind": "function", "line": 1})
+        + "\n",
+        encoding="utf-8",
+    )
+    out = tmp_path / "catalog.json"
+    assert main(["scan", str(repo), "--intake", str(ctags), "-o", str(out)]) == 0
+    capsys.readouterr()
+    cat = json.loads(out.read_text(encoding="utf-8"))
+    sym_env = cat["types"]["symbols"]
+    py_syms = [f for f in sym_env["facts"] if f["source_ref"] == "app.py"]
+    cpp_syms = [f for f in sym_env["facts"] if f["source_ref"] == "parser_test.cpp"]
+    assert len(py_syms) == 1
+    assert len(cpp_syms) == 1
+    assert all(u["item"] != "parser_test.cpp" for u in sym_env["unchecked"])
+    test_names = [f["data"].get("name") for f in cat["types"]["tests"]["facts"]]
+    assert "test_parse" in test_names

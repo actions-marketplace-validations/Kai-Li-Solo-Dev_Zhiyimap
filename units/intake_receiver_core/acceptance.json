@@ -1,0 +1,33 @@
+{
+  "unit": "intake_receiver_core",
+  "cases": [
+    {
+      "id": "ACC-IR-01",
+      "kind": "executable",
+      "spec_id": "SPEC-IR-01",
+      "description": "route_intake accepts bucketed multi-type bundles, flat tagged record streams, compile_commands.json arrays, and ctags JSON tag arrays; fails closed with ValueError on invalid shapes or unknown type IDs.",
+      "command": "pytest tests/test_intake_receiver_core.py -q"
+    },
+    {
+      "id": "ACC-IR-02",
+      "kind": "executable",
+      "spec_id": "SPEC-IR-02",
+      "description": "route_intake separates incoming items into clean buckets covering every registered Type (including 0-record Types) in deterministic registered_types order.",
+      "command": "pytest tests/test_intake_receiver_core.py -q"
+    },
+    {
+      "id": "ACC-IR-03",
+      "kind": "executable",
+      "spec_id": "SPEC-IR-03",
+      "description": "materialize_type_envelope produces strict v3.0 envelopes with unique unprefixed colon-free sha1[:12] fact_ids, ok/partial/unavailable status, K <= 10 pack lists, and serialized pack <= 4096 UTF-8 bytes.",
+      "command": "pytest tests/test_intake_receiver_core.py -q"
+    },
+    {
+      "id": "ACC-IR-04",
+      "kind": "executable",
+      "spec_id": "SPEC-IR-04",
+      "description": "receive_and_route output passes catalog_collect_core.assemble_catalog fail-closed validation verbatim.",
+      "command": "pytest tests/test_intake_receiver_core.py -q"
+    }
+  ]
+}

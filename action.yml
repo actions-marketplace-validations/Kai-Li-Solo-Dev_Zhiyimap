@@ -1,5 +1,5 @@
-name: 'Zhiyimap Repo Map & Report Verifier'
-description: 'Deterministic, zero-LLM static repository scanner and AI report citation verifier.'
+name: 'Zhiyimap Repo Map & Citation Verifier'
+description: 'Deterministic, zero-LLM static repository fact collector (v3.0) and [type:fact_id] citation verifier.'
 author: 'Kai-Li-Solo-Dev'
 
 branding:
@@ -16,19 +16,15 @@ inputs:
     required: false
     default: '.'
   out:
-    description: 'Output path for catalog.json (used when command is scan, or catalog path for verify-report).'
+    description: 'Path for catalog.json (output path for scan, or catalog path for verify-report).'
     required: false
-    default: '.intake/catalog.json'
+    default: '.zhiyimap/catalog.json'
   report:
-    description: 'Path to AI-generated Markdown/JSON report (required when command is verify-report).'
+    description: 'Path to AI-generated Markdown or plain-text report (required when command is verify-report).'
     required: false
     default: ''
-  require-all-conflicts:
-    description: 'Strict audit mode for verify-report: fail if any core conflict is omitted (true or false).'
-    required: false
-    default: 'false'
   min-citations:
-    description: 'Minimum valid citations required for verify-report (default: 1).'
+    description: 'Minimum unique valid citations required for verify-report (default: 1).'
     required: false
     default: '1'
   python-version:
@@ -64,7 +60,6 @@ runs:
         INPUT_PATH: ${{ inputs.path }}
         INPUT_OUT: ${{ inputs.out }}
         INPUT_REPORT: ${{ inputs.report }}
-        INPUT_REQUIRE_ALL_CONFLICTS: ${{ inputs.require-all-conflicts }}
         INPUT_MIN_CITATIONS: ${{ inputs.min-citations }}
         INPUT_VERSION: ${{ inputs.version }}
         INPUT_ARGS: ${{ inputs.args }}
@@ -80,16 +75,14 @@ runs:
         fi
 
         if [ "${INPUT_COMMAND}" = "scan" ]; then
-          CMD=("${BASE_CMD[@]}" scan "${INPUT_PATH}" --out "${INPUT_OUT}")
+          mkdir -p "$(dirname "${INPUT_OUT}")"
+          CMD=("${BASE_CMD[@]}" scan "${INPUT_PATH}" --output "${INPUT_OUT}")
         elif [ "${INPUT_COMMAND}" = "verify-report" ]; then
           if [ -z "${INPUT_REPORT}" ]; then
             echo "::error::inputs.report is required when command=verify-report"
             exit 2
           fi
-          CMD=("${BASE_CMD[@]}" verify-report --catalog "${INPUT_OUT}" --report "${INPUT_REPORT}" --min-citations "${INPUT_MIN_CITATIONS}")
-          if [ "${INPUT_REQUIRE_ALL_CONFLICTS}" = "true" ]; then
-            CMD+=("--require-all-conflicts")
-          fi
+          CMD=("${BASE_CMD[@]}" verify-report "${INPUT_OUT}" "${INPUT_REPORT}" --min-citations "${INPUT_MIN_CITATIONS}")
         else
           echo "::error::Unsupported command '${INPUT_COMMAND}' (expected 'scan' or 'verify-report')"
           exit 2

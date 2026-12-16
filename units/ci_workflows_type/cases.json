@@ -1,0 +1,310 @@
+{
+  "unit": "ci_workflows_type",
+  "spec_version": "v3.0",
+  "target_module": "zhiyimap/types/ci_workflows_type.py",
+  "properties": [
+    {
+      "id": "PROP-CW-01",
+      "description": "Serialized compact UTF-8 JSON of pack is always <= 4096 bytes and workflow_names, triggers, and job_names each have <= 10 items."
+    },
+    {
+      "id": "PROP-CW-02",
+      "description": "Every fact_id is a 12-character lowercase UTF-8 sha1 hex digest (unprefixed, colon-free) matching workflow:{path}, job:{path}:{job_id}, or ci_file:{path}."
+    },
+    {
+      "id": "PROP-CW-03",
+      "description": "facts are strictly sorted ascending by (data['path'], data['kind'], job_id_or_name_or_system), unchecked is sorted by (item, reason), and files_envelope is never mutated."
+    }
+  ],
+  "cases": [
+    {
+      "id": "CW-01-empty-files-envelope",
+      "spec_refs": ["SPEC-CW-01", "SPEC-CW-04"],
+      "function": "collect_ci_workflows",
+      "description": "Empty files_envelope returns canonical v3 envelope with exact 6 keys, type='ci_workflows', provider='github_actions.structural', status='ok', empty facts/unchecked, and zeroed pack totals.",
+      "setup": {
+        "files": {}
+      },
+      "expect": {
+        "exact_envelope_keys": ["type", "status", "provider", "unchecked", "pack", "facts"],
+        "type": "ci_workflows",
+        "status": "ok",
+        "provider": "github_actions.structural",
+        "unchecked": [],
+        "facts": [],
+        "pack": {
+          "total_workflows": 0,
+          "total_jobs": 0,
+          "workflow_names": [],
+          "triggers": [],
+          "job_names": []
+        }
+      }
+    },
+    {
+      "id": "CW-02-readonly-no-walk-no-mutation",
+      "spec_refs": ["SPEC-CW-01"],
+      "function": "collect_ci_workflows",
+      "description": "Consumes files_envelope read-only without re-walking filesystem (unlisted workflow on disk is ignored) and without mutating files_envelope.",
+      "setup": {
+        "files_on_disk": {
+          ".github/workflows/listed.yml": "name: Listed\non: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - run: pytest -q\n",
+          ".github/workflows/unlisted.yml": "name: Unlisted\non: push\njobs:\n  lint:\n    runs-on: ubuntu-latest\n    steps:\n      - run: ruff check .\n"
+        },
+        "files_envelope_paths": [".github/workflows/listed.yml"]
+      },
+      "expect": {
+        "status": "ok",
+        "files_envelope_unchanged": true,
+        "workflow_paths": [".github/workflows/listed.yml"],
+        "pack_totals": {
+          "total_workflows": 1,
+          "total_jobs": 1
+        }
+      }
+    },
+    {
+      "id": "CW-03-github-actions-triggers-jobs-commands",
+      "spec_refs": ["SPEC-CW-02", "SPEC-CW-04"],
+      "function": "collect_ci_workflows",
+      "description": "Extracts workflow name, inline list and indented block triggers (ignoring nested sub-keys like branches), job IDs, and both single-line and multiline '|' block run commands with canonical sha1[:12] fact_ids.",
+      "setup": {
+        "files": {
+          ".github/workflows/ci.yml": "name: Main CI\non:\n  push:\n    branches:\n      - main\n  pull_request:\n    types: [opened]\njobs:\n  build:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Install\n        run: pip install -e .\n      - name: Test\n        run: |\n          pytest -q\n          ruff check .\n  docs:\n    runs-on: ubuntu-latest\n    steps:\n      - run: mkdocs build\n",
+          ".github/workflows/release.yaml": "name: 'Release'\non: [workflow_dispatch, release]\njobs:\n  publish:\n    runs-on: ubuntu-latest\n    steps:\n      - run: >\n          python -m build\n          --wheel\n"
+        }
+      },
+      "expect": {
+        "status": "ok",
+        "unchecked": [],
+        "workflows": [
+          {
+            "path": ".github/workflows/ci.yml",
+            "name": "Main CI",
+            "triggers": ["pull_request", "push"],
+            "job_count": 2
+          },
+          {
+            "path": ".github/workflows/release.yaml",
+            "name": "Release",
+            "triggers": ["release", "workflow_dispatch"],
+            "job_count": 1
+          }
+        ],
+        "jobs": [
+          {
+            "path": ".github/workflows/ci.yml",
+            "job_id": "build",
+            "commands": ["pip install -e .", "pytest -q\nruff check ."]
+          },
+          {
+            "path": ".github/workflows/ci.yml",
+            "job_id": "docs",
+            "commands": ["mkdocs build"]
+          },
+          {
+            "path": ".github/workflows/release.yaml",
+            "job_id": "publish",
+            "commands": ["python -m build --wheel"]
+          }
+        ],
+        "pack": {
+          "total_workflows": 2,
+          "total_jobs": 3,
+          "workflow_names": ["Main CI", "Release"],
+          "triggers": ["pull_request", "push", "release", "workflow_dispatch"],
+          "job_names": ["build", "docs", "publish"]
+        }
+      }
+    },
+    {
+      "id": "CW-04-scalar-and-list-block-triggers-default-name",
+      "spec_refs": ["SPEC-CW-02"],
+      "function": "collect_ci_workflows",
+      "description": "Handles scalar on: trigger, indented list on: block, and missing top-level name: defaulting to workflow path.",
+      "setup": {
+        "files": {
+          ".github/workflows/scalar.yml": "on: push\njobs:\n  check:\n    runs-on: ubuntu-latest\n    steps:\n      - run: echo ok\n",
+          ".github/workflows/list_on.yml": "name: List Triggers\non:\n  - schedule\n  - workflow_dispatch\njobs:\n  cron:\n    runs-on: ubuntu-latest\n    steps:\n      - run: python job.py\n"
+        }
+      },
+      "expect": {
+        "status": "ok",
+        "workflows": [
+          {
+            "path": ".github/workflows/list_on.yml",
+            "name": "List Triggers",
+            "triggers": ["schedule", "workflow_dispatch"],
+            "job_count": 1
+          },
+          {
+            "path": ".github/workflows/scalar.yml",
+            "name": ".github/workflows/scalar.yml",
+            "triggers": ["push"],
+            "job_count": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "CW-05-symlinks-and-non-ci-files-skipped",
+      "spec_refs": ["SPEC-CW-02", "SPEC-CW-03"],
+      "function": "collect_ci_workflows",
+      "description": "Symlink workflow/CI entries and unrelated repository files (.py, .md, non-workflow .yml) are skipped without parsing or recording in unchecked.",
+      "setup": {
+        "files": {
+          "README.md": "# docs\n",
+          "config/settings.yml": "name: not-a-workflow\n"
+        },
+        "symlink_entries": [
+          {"path": ".github/workflows/link.yml", "ext": ".yml", "is_symlink": true},
+          {"path": ".gitlab-ci.yml", "ext": ".yml", "is_symlink": true}
+        ]
+      },
+      "expect": {
+        "status": "ok",
+        "unchecked": [],
+        "facts": []
+      }
+    },
+    {
+      "id": "CW-06-non-github-ci-disclosure-unavailable",
+      "spec_refs": ["SPEC-CW-03"],
+      "function": "collect_ci_workflows",
+      "description": "Non-GitHub CI files (.gitlab-ci.yml, Jenkinsfile, .circleci/config.yml, azure-pipelines.yml) emit ci_file facts and no_ci_parser:<system> unchecked entries without parsing; with zero parsed GitHub workflows, status is 'unavailable'.",
+      "setup": {
+        "files": {
+          ".gitlab-ci.yml": "stages:\n  - test\n",
+          "Jenkinsfile": "pipeline { agent any }\n",
+          ".circleci/config.yml": "version: 2.1\n",
+          "azure-pipelines.yml": "trigger:\n- main\n"
+        }
+      },
+      "expect": {
+        "status": "unavailable",
+        "ci_file_facts_ordered": [
+          {"path": ".circleci/config.yml", "system": "circleci"},
+          {"path": ".gitlab-ci.yml", "system": "gitlab_ci"},
+          {"path": "Jenkinsfile", "system": "jenkins"},
+          {"path": "azure-pipelines.yml", "system": "azure_pipelines"}
+        ],
+        "unchecked_ordered": [
+          {"item": ".circleci/config.yml", "reason": "no_ci_parser:circleci"},
+          {"item": ".gitlab-ci.yml", "reason": "no_ci_parser:gitlab_ci"},
+          {"item": "Jenkinsfile", "reason": "no_ci_parser:jenkins"},
+          {"item": "azure-pipelines.yml", "reason": "no_ci_parser:azure_pipelines"}
+        ],
+        "pack_totals": {
+          "total_workflows": 0,
+          "total_jobs": 0
+        }
+      }
+    },
+    {
+      "id": "CW-07-mixed-github-and-non-github-partial",
+      "spec_refs": ["SPEC-CW-02", "SPEC-CW-03"],
+      "function": "collect_ci_workflows",
+      "description": "When at least one GitHub Actions workflow parses alongside a non-GitHub CI file (.gitlab-ci.yml or Jenkinsfile), status is 'partial'.",
+      "setup": {
+        "files": {
+          ".github/workflows/test.yml": "name: Tests\non: push\njobs:\n  unit:\n    runs-on: ubuntu-latest\n    steps:\n      - run: pytest\n",
+          ".gitlab-ci.yml": "test:\n  script:\n    - pytest\n"
+        }
+      },
+      "expect": {
+        "status": "partial",
+        "unchecked_ordered": [
+          {"item": ".gitlab-ci.yml", "reason": "no_ci_parser:gitlab_ci"}
+        ],
+        "pack_totals": {
+          "total_workflows": 1,
+          "total_jobs": 1
+        }
+      }
+    },
+    {
+      "id": "CW-08-unreadable-workflow-disclosure",
+      "spec_refs": ["SPEC-CW-03"],
+      "function": "collect_ci_workflows",
+      "description": "Missing or invalid-UTF-8 workflow files are recorded in unchecked without crashing; zero parsed workflows yields status 'unavailable', while a sibling valid workflow yields 'partial'.",
+      "setup": {
+        "files_on_disk": {
+          ".github/workflows/bad_utf8.yml": "<invalid-utf8-bytes>"
+        },
+        "files_envelope_paths": [
+          ".github/workflows/bad_utf8.yml",
+          ".github/workflows/missing.yml"
+        ]
+      },
+      "expect": {
+        "status": "unavailable",
+        "facts": [],
+        "unchecked_items_ordered": [
+          ".github/workflows/bad_utf8.yml",
+          ".github/workflows/missing.yml"
+        ],
+        "pack_totals": {
+          "total_workflows": 0,
+          "total_jobs": 0
+        }
+      }
+    },
+    {
+      "id": "CW-09-pack-top-k-cap-and-exact-totals",
+      "spec_refs": ["SPEC-CW-04"],
+      "function": "collect_ci_workflows",
+      "description": "When >10 workflows, >10 triggers, and >10 jobs exist, workflow_names, triggers, and job_names are each capped at 10 sorted items while exact total_workflows and total_jobs remain complete.",
+      "setup": {
+        "generated": "12 GitHub Actions workflows with 12 distinct workflow names, 12 distinct triggers, and 12 distinct job IDs."
+      },
+      "expect": {
+        "status": "ok",
+        "pack_max_list_len": 10,
+        "pack_max_bytes": 4096,
+        "pack_totals": {
+          "total_workflows": 12,
+          "total_jobs": 12
+        }
+      }
+    },
+    {
+      "id": "CW-10-pack-byte-budget-deterministic-backoff",
+      "spec_refs": ["SPEC-CW-04"],
+      "function": "collect_ci_workflows",
+      "description": "Long job IDs, trigger names, and workflow names that would exceed 4096 bytes compact UTF-8 JSON trigger deterministic tail backoff on job_names first, then triggers, then workflow_names, preserving exact totals.",
+      "setup": {
+        "generated": "10 GitHub Actions workflows with ~250-byte workflow names, ~250-byte trigger names, and ~250-byte job IDs so untrimmed pack exceeds 4096 bytes."
+      },
+      "expect": {
+        "status": "ok",
+        "pack_max_bytes": 4096,
+        "pack_max_list_len": 10,
+        "backoff_order": ["job_names", "triggers", "workflow_names"],
+        "exact_totals_preserved": true
+      }
+    },
+    {
+      "id": "CW-11-invalid-repo-root-raises",
+      "spec_refs": ["SPEC-CW-01"],
+      "function": "collect_ci_workflows",
+      "description": "Missing, empty, or non-directory repo_root raises ValueError.",
+      "kwargs": {
+        "repo_root": "/nonexistent/path/for/zhiyimap_cw_11"
+      },
+      "raises": "ValueError"
+    },
+    {
+      "id": "CW-12-invalid-files-envelope-raises",
+      "spec_refs": ["SPEC-CW-01"],
+      "function": "collect_ci_workflows",
+      "description": "Non-dict files_envelope, wrong type (type != 'files'), non-list facts, or malformed fact entry raises ValueError.",
+      "kwargs": {
+        "files_envelope": {
+          "type": "symbols",
+          "facts": []
+        }
+      },
+      "raises": "ValueError"
+    }
+  ]
+}

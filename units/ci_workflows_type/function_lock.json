@@ -1,0 +1,261 @@
+[
+  {
+    "name": "collect_ci_workflows",
+    "visibility": "public",
+    "cc": 2,
+    "nesting": 1,
+    "lines": 22
+  },
+  {
+    "name": "_resolve_repo_root",
+    "visibility": "helper",
+    "cc": 5,
+    "nesting": 1,
+    "lines": 12
+  },
+  {
+    "name": "_validate_files_envelope",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 1,
+    "lines": 11
+  },
+  {
+    "name": "_extract_file_entry",
+    "visibility": "helper",
+    "cc": 5,
+    "nesting": 1,
+    "lines": 13
+  },
+  {
+    "name": "_compute_fact_id",
+    "visibility": "helper",
+    "cc": 1,
+    "nesting": 0,
+    "lines": 3
+  },
+  {
+    "name": "_is_github_workflow",
+    "visibility": "helper",
+    "cc": 2,
+    "nesting": 0,
+    "lines": 4
+  },
+  {
+    "name": "_line_indent",
+    "visibility": "helper",
+    "cc": 1,
+    "nesting": 0,
+    "lines": 3
+  },
+  {
+    "name": "_is_ignorable_line",
+    "visibility": "helper",
+    "cc": 2,
+    "nesting": 0,
+    "lines": 3
+  },
+  {
+    "name": "_strip_quotes",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 1,
+    "lines": 6
+  },
+  {
+    "name": "_clean_scalar",
+    "visibility": "helper",
+    "cc": 3,
+    "nesting": 1,
+    "lines": 6
+  },
+  {
+    "name": "_split_key_value",
+    "visibility": "helper",
+    "cc": 2,
+    "nesting": 1,
+    "lines": 6
+  },
+  {
+    "name": "_split_inline_list",
+    "visibility": "helper",
+    "cc": 3,
+    "nesting": 2,
+    "lines": 8
+  },
+  {
+    "name": "_parse_inline_triggers",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 1,
+    "lines": 8
+  },
+  {
+    "name": "_extract_trigger_line",
+    "visibility": "helper",
+    "cc": 3,
+    "nesting": 1,
+    "lines": 7
+  },
+  {
+    "name": "_slice_indented_section",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 2,
+    "lines": 9
+  },
+  {
+    "name": "_first_content_indent",
+    "visibility": "helper",
+    "cc": 3,
+    "nesting": 2,
+    "lines": 6
+  },
+  {
+    "name": "_parse_block_triggers",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 2,
+    "lines": 10
+  },
+  {
+    "name": "_match_job_header",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 1,
+    "lines": 7
+  },
+  {
+    "name": "_split_jobs_section",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 2,
+    "lines": 11
+  },
+  {
+    "name": "_match_run_line",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 1,
+    "lines": 9
+  },
+  {
+    "name": "_read_block_scalar",
+    "visibility": "helper",
+    "cc": 5,
+    "nesting": 2,
+    "lines": 12
+  },
+  {
+    "name": "_extract_job_commands",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 2,
+    "lines": 14
+  },
+  {
+    "name": "_parse_on_section",
+    "visibility": "helper",
+    "cc": 2,
+    "nesting": 1,
+    "lines": 7
+  },
+  {
+    "name": "_parse_jobs_section",
+    "visibility": "helper",
+    "cc": 2,
+    "nesting": 1,
+    "lines": 5
+  },
+  {
+    "name": "_dispatch_top_level",
+    "visibility": "helper",
+    "cc": 5,
+    "nesting": 1,
+    "lines": 15
+  },
+  {
+    "name": "_consume_top_level",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 1,
+    "lines": 10
+  },
+  {
+    "name": "_parse_workflow_text",
+    "visibility": "helper",
+    "cc": 3,
+    "nesting": 1,
+    "lines": 10
+  },
+  {
+    "name": "_make_workflow_fact",
+    "visibility": "helper",
+    "cc": 1,
+    "nesting": 0,
+    "lines": 13
+  },
+  {
+    "name": "_make_job_fact",
+    "visibility": "helper",
+    "cc": 1,
+    "nesting": 0,
+    "lines": 12
+  },
+  {
+    "name": "_make_ci_file_fact",
+    "visibility": "helper",
+    "cc": 1,
+    "nesting": 0,
+    "lines": 11
+  },
+  {
+    "name": "_fact_sort_key",
+    "visibility": "helper",
+    "cc": 1,
+    "nesting": 0,
+    "lines": 5
+  },
+  {
+    "name": "_parse_github_workflow",
+    "visibility": "helper",
+    "cc": 3,
+    "nesting": 1,
+    "lines": 15
+  },
+  {
+    "name": "_process_file_fact",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 1,
+    "lines": 13
+  },
+  {
+    "name": "_determine_status",
+    "visibility": "helper",
+    "cc": 3,
+    "nesting": 1,
+    "lines": 7
+  },
+  {
+    "name": "_pack_byte_size",
+    "visibility": "helper",
+    "cc": 1,
+    "nesting": 0,
+    "lines": 4
+  },
+  {
+    "name": "_trim_pack_to_budget",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 2,
+    "lines": 7
+  },
+  {
+    "name": "_build_pack",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 2,
+    "lines": 23
+  }
+]

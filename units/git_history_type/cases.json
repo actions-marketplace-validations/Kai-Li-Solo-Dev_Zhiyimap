@@ -1,0 +1,245 @@
+{
+  "unit": "git_history_type",
+  "spec_version": "v3.0",
+  "target_module": "zhiyimap/types/git_history_type.py",
+  "properties": [
+    {
+      "id": "PROP-GH-01",
+      "description": "Serialized compact UTF-8 JSON of pack is always <= 4096 bytes, top_churn_files and top_cochange_pairs each have <= 10 entries, and pack/facts contain zero risk or hotspot keys."
+    },
+    {
+      "id": "PROP-GH-02",
+      "description": "Every fact_id is a 12-character lowercase hex sha1[:12] string matching sha1('churn:{path}') or sha1('cochange:{file_a}:{file_b}'), with no ':' character."
+    },
+    {
+      "id": "PROP-GH-03",
+      "description": "All file_churn facts precede all cochange_pair facts; file_churn is sorted by (-commit_count, path) and cochange_pair is sorted by (-cochange_count, file_a, file_b) with file_a < file_b and cochange_count >= 2."
+    }
+  ],
+  "cases": [
+    {
+      "id": "GH-01-invalid-repo-root-raises",
+      "spec_refs": ["SPEC-GH-01"],
+      "function": "collect_git_history",
+      "description": "Missing path, empty/whitespace string, non-directory file path, or non-str/Path repo_root raises ValueError.",
+      "kwargs": {
+        "repo_root": "/nonexistent/path/for/zhiyimap_gh_01"
+      },
+      "raises": "ValueError"
+    },
+    {
+      "id": "GH-02-invalid-max-commits-raises",
+      "spec_refs": ["SPEC-GH-01"],
+      "function": "collect_git_history",
+      "description": "max_commits <= 0, bool (True/False), float, or str raises ValueError.",
+      "kwargs": {
+        "max_commits": true
+      },
+      "raises": "ValueError"
+    },
+    {
+      "id": "GH-03-git-not-installed-unavailable",
+      "spec_refs": ["SPEC-GH-01", "SPEC-GH-04"],
+      "function": "collect_git_history",
+      "description": "When shutil.which('git') returns None, never crash; return canonical v3 envelope with status='unavailable', empty facts, zeroed pack, and unchecked reason 'git_not_installed'.",
+      "setup": {
+        "mock_shutil_which_git": null
+      },
+      "expect": {
+        "exact_envelope_keys": ["type", "status", "provider", "unchecked", "pack", "facts"],
+        "type": "git_history",
+        "status": "unavailable",
+        "provider": "git.cli",
+        "facts": [],
+        "unchecked": [
+          {"item": "git_history", "reason": "git_not_installed"}
+        ],
+        "pack": {
+          "total_commits": 0,
+          "observed_commits": 0,
+          "is_shallow": false,
+          "total_churn_files": 0,
+          "total_cochange_pairs": 0,
+          "top_churn_files": [],
+          "top_cochange_pairs": []
+        }
+      }
+    },
+    {
+      "id": "GH-04-non-git-directory-unavailable",
+      "spec_refs": ["SPEC-GH-01", "SPEC-GH-04"],
+      "function": "collect_git_history",
+      "description": "Existing directory outside any git work tree returns status='unavailable', empty facts, zeroed pack, and unchecked reason 'not_a_git_repository'.",
+      "setup": {
+        "git_init": false
+      },
+      "expect": {
+        "type": "git_history",
+        "status": "unavailable",
+        "provider": "git.cli",
+        "facts": [],
+        "unchecked": [
+          {"item": "git_history", "reason": "not_a_git_repository"}
+        ],
+        "pack_zeroed": true
+      }
+    },
+    {
+      "id": "GH-05-unborn-head-zero-commits-unavailable",
+      "spec_refs": ["SPEC-GH-01", "SPEC-GH-04"],
+      "function": "collect_git_history",
+      "description": "Initialized git repository with zero commits (unborn HEAD) returns status='unavailable', empty facts, zeroed pack, and unchecked reason 'no_commits'.",
+      "setup": {
+        "git_init": true,
+        "commits": []
+      },
+      "expect": {
+        "type": "git_history",
+        "status": "unavailable",
+        "provider": "git.cli",
+        "facts": [],
+        "unchecked": [
+          {"item": "git_history", "reason": "no_commits"}
+        ],
+        "pack_zeroed": true
+      }
+    },
+    {
+      "id": "GH-06-churn-and-cochange-deterministic-ok",
+      "spec_refs": ["SPEC-GH-01", "SPEC-GH-02", "SPEC-GH-03", "SPEC-GH-04"],
+      "function": "collect_git_history",
+      "description": "Normal git repository emits deterministic file_churn facts followed by cochange_pair facts (count >= 2, file_a < file_b) with unprefixed sha1_12 fact_ids, status='ok', and exact pack totals.",
+      "setup": {
+        "git_init": true,
+        "commits": [
+          ["src/a.py", "src/b.py"],
+          ["src/a.py", "src/b.py", "src/c.py"],
+          ["src/a.py"]
+        ]
+      },
+      "expect": {
+        "status": "ok",
+        "unchecked": [],
+        "fact_id_no_colon": true,
+        "expected_facts_ordered": [
+          {"kind": "file_churn", "path": "src/a.py", "commit_count": 3},
+          {"kind": "file_churn", "path": "src/b.py", "commit_count": 2},
+          {"kind": "file_churn", "path": "src/c.py", "commit_count": 1},
+          {"kind": "cochange_pair", "file_a": "src/a.py", "file_b": "src/b.py", "cochange_count": 2}
+        ],
+        "pack": {
+          "total_commits": 3,
+          "observed_commits": 3,
+          "is_shallow": false,
+          "total_churn_files": 3,
+          "total_cochange_pairs": 1,
+          "top_churn_files": [
+            ["src/a.py", 3],
+            ["src/b.py", 2],
+            ["src/c.py", 1]
+          ],
+          "top_cochange_pairs": [
+            ["src/a.py", "src/b.py", 2]
+          ]
+        }
+      }
+    },
+    {
+      "id": "GH-07-cochange-skips-over-20-file-commits",
+      "spec_refs": ["SPEC-GH-02"],
+      "function": "collect_git_history",
+      "description": "Commits touching >20 unique files (e.g. 21 files) are excluded from cochange_pair counting while still incrementing file_churn; commits touching exactly 20 files are included.",
+      "setup": {
+        "git_init": true,
+        "commits": [
+          "21 unique files (bulk_00.py .. bulk_20.py) touched twice in two 21-file commits",
+          "20 unique files (edge_00.py .. edge_19.py) touched twice in two 20-file commits"
+        ]
+      },
+      "expect": {
+        "status": "ok",
+        "bulk_files_have_churn_count": 2,
+        "bulk_pairs_excluded_from_cochange": true,
+        "edge_20_file_pairs_included_in_cochange": true
+      }
+    },
+    {
+      "id": "GH-08-capped-commit-window-partial-disclosure",
+      "spec_refs": ["SPEC-GH-03", "SPEC-GH-04"],
+      "function": "collect_git_history",
+      "description": "When max_commits < total_commits, observed_commits == max_commits, unchecked records 'commit_window_capped', and status is 'partial'.",
+      "setup": {
+        "git_init": true,
+        "total_commits": 5,
+        "max_commits": 2
+      },
+      "expect": {
+        "status": "partial",
+        "pack_fields": {
+          "total_commits": 5,
+          "observed_commits": 2,
+          "is_shallow": false
+        },
+        "unchecked": [
+          {"item": "git_history", "reason": "commit_window_capped"}
+        ]
+      }
+    },
+    {
+      "id": "GH-09-shallow-repository-partial-disclosure",
+      "spec_refs": ["SPEC-GH-03", "SPEC-GH-04"],
+      "function": "collect_git_history",
+      "description": "Shallow clone (git clone --depth 1 file://<origin>) discloses 'shallow_repository' in unchecked, sets pack.is_shallow=True, and sets status='partial'.",
+      "setup": {
+        "shallow_clone_depth": 1,
+        "origin_commits": 3
+      },
+      "expect": {
+        "status": "partial",
+        "pack_fields": {
+          "is_shallow": true,
+          "total_commits": 1,
+          "observed_commits": 1
+        },
+        "unchecked": [
+          {"item": "git_history", "reason": "shallow_repository"}
+        ]
+      }
+    },
+    {
+      "id": "GH-10-shallow-and-capped-both-disclosed",
+      "spec_refs": ["SPEC-GH-03"],
+      "function": "collect_git_history",
+      "description": "Shallow clone with depth=3 queried with max_commits=2 records both 'shallow_repository' and 'commit_window_capped' in unchecked and sets status='partial'.",
+      "setup": {
+        "shallow_clone_depth": 3,
+        "origin_commits": 5,
+        "max_commits": 2
+      },
+      "expect": {
+        "status": "partial",
+        "unchecked": [
+          {"item": "git_history", "reason": "shallow_repository"},
+          {"item": "git_history", "reason": "commit_window_capped"}
+        ]
+      }
+    },
+    {
+      "id": "GH-11-pack-top-k-and-byte-budget-backoff",
+      "spec_refs": ["SPEC-GH-04"],
+      "function": "collect_git_history",
+      "description": "With >10 churn files and >10 cochange pairs having very long POSIX paths (~350 bytes each), top_churn_files and top_cochange_pairs stay <= 10 and deterministically tail-trim top_cochange_pairs first then top_churn_files until compact UTF-8 JSON <= 4096 bytes, preserving exact totals and zero risk/hotspot labels.",
+      "setup": {
+        "generated": "12 deeply nested ~350-byte POSIX paths committed in pairs twice so unfiltered top-10 pack exceeds 4096 bytes."
+      },
+      "expect": {
+        "status": "ok",
+        "pack_max_list_len": 10,
+        "pack_max_bytes": 4096,
+        "exact_totals_preserved": true,
+        "top_cochange_pairs_trimmed_before_top_churn_files": true,
+        "forbidden_keys_absent": ["risk", "hotspot", "severity", "tier", "grade", "level"]
+      }
+    }
+  ]
+}

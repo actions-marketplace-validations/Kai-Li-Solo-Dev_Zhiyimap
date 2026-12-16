@@ -1,0 +1,33 @@
+{
+  "unit": "specs_type",
+  "cases": [
+    {
+      "id": "ACC-SP-01",
+      "kind": "executable",
+      "spec_id": "SPEC-SP-01",
+      "description": "collect_specs consumes files_envelope read-only and returns canonical v3 envelope with type='specs'.",
+      "command": "pytest tests/test_specs_type.py -q"
+    },
+    {
+      "id": "ACC-SP-02",
+      "kind": "executable",
+      "spec_id": "SPEC-SP-02",
+      "description": "Extracts structured spec files and canonical SPEC/REQ/ACC/ADR IDs from markdown and acceptance.json with deterministic sha1_12 fact_ids.",
+      "command": "pytest tests/test_specs_type.py -q"
+    },
+    {
+      "id": "ACC-SP-03",
+      "kind": "executable",
+      "spec_id": "SPEC-SP-03",
+      "description": "Discloses unreadable/malformed spec files in unchecked without TODO scanning or drift verdicts.",
+      "command": "pytest tests/test_specs_type.py -q"
+    },
+    {
+      "id": "ACC-SP-04",
+      "kind": "executable",
+      "spec_id": "SPEC-SP-04",
+      "description": "pack stays <= 4096 bytes with list fields <= 10, exact totals, and deterministic backoff.",
+      "command": "pytest tests/test_specs_type.py -q"
+    }
+  ]
+}

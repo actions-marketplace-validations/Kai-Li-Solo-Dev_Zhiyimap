@@ -1,0 +1,20 @@
+[gates]
+complexity = "block"
+drift = "warn"
+external_tools = "warn"
+guard = "block"
+
+[harness]
+default_lang = "python"
+preset = "guided"
+schema_version = "1.0.0"
+target_src_root = "zhiyimap"
+
+[plugins.custom_gates]
+entries = []
+
+[plugins.local_zone]
+enabled = false
+lifecycle = "on_demand"
+max_tokens = 8000
+slots = 1

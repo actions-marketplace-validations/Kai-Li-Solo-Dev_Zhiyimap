@@ -1,0 +1,100 @@
+[
+  {
+    "name": "collect_files",
+    "visibility": "public",
+    "cc": 3,
+    "nesting": 1,
+    "lines": 22
+  },
+  {
+    "name": "_resolve_repo_root",
+    "visibility": "helper",
+    "cc": 5,
+    "nesting": 1,
+    "lines": 10
+  },
+  {
+    "name": "_build_ignore_set",
+    "visibility": "helper",
+    "cc": 3,
+    "nesting": 1,
+    "lines": 8
+  },
+  {
+    "name": "_to_posix_rel",
+    "visibility": "helper",
+    "cc": 2,
+    "nesting": 1,
+    "lines": 7
+  },
+  {
+    "name": "_compute_fact_id",
+    "visibility": "helper",
+    "cc": 1,
+    "nesting": 0,
+    "lines": 3
+  },
+  {
+    "name": "_extract_ext",
+    "visibility": "helper",
+    "cc": 1,
+    "nesting": 0,
+    "lines": 3
+  },
+  {
+    "name": "_make_fact",
+    "visibility": "helper",
+    "cc": 2,
+    "nesting": 0,
+    "lines": 14
+  },
+  {
+    "name": "_make_walk_error_handler",
+    "visibility": "helper",
+    "cc": 3,
+    "nesting": 1,
+    "lines": 9
+  },
+  {
+    "name": "_partition_dirnames",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 2,
+    "lines": 16
+  },
+  {
+    "name": "_collect_file_entry",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 1,
+    "lines": 16
+  },
+  {
+    "name": "_process_filenames",
+    "visibility": "helper",
+    "cc": 2,
+    "nesting": 1,
+    "lines": 4
+  },
+  {
+    "name": "_pack_byte_size",
+    "visibility": "helper",
+    "cc": 1,
+    "nesting": 0,
+    "lines": 4
+  },
+  {
+    "name": "_trim_pack_to_budget",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 2,
+    "lines": 7
+  },
+  {
+    "name": "_build_pack",
+    "visibility": "helper",
+    "cc": 4,
+    "nesting": 1,
+    "lines": 18
+  }
+]

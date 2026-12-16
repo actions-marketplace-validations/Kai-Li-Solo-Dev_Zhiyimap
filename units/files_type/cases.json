@@ -1,0 +1,260 @@
+{
+  "unit": "files_type",
+  "spec_version": "v3.0",
+  "target_module": "zhiyimap/types/files_type.py",
+  "properties": [
+    {
+      "id": "PROP-FT-01",
+      "description": "Serialized compact UTF-8 JSON of pack is always <= 4096 bytes and every list field in pack has <= 10 items."
+    },
+    {
+      "id": "PROP-FT-02",
+      "description": "Every fact_id equals hashlib.sha1(data['path'].encode('utf-8')).hexdigest()[:12], is 12 lowercase hex chars, and contains no ':' character."
+    },
+    {
+      "id": "PROP-FT-03",
+      "description": "facts are strictly sorted ascending by data['path'] and contain zero entries under any ignored directory."
+    }
+  ],
+  "cases": [
+    {
+      "id": "FT-01-empty-repo-envelope",
+      "spec_refs": ["SPEC-FT-01", "SPEC-FT-04"],
+      "function": "collect_files",
+      "description": "Empty repository directory returns canonical v3 envelope with exact 6 keys, type='files', provider='os.walk', status='ok', empty facts/unchecked, and zeroed pack totals.",
+      "setup": {
+        "files": {},
+        "dirs": [],
+        "symlinks": {}
+      },
+      "kwargs": {},
+      "expect": {
+        "exact_envelope_keys": ["type", "status", "provider", "unchecked", "pack", "facts"],
+        "type": "files",
+        "status": "ok",
+        "provider": "os.walk",
+        "unchecked": [],
+        "facts": [],
+        "pack": {
+          "total_files": 0,
+          "total_dirs": 0,
+          "total_bytes": 0,
+          "ignored_dirs_count": 0,
+          "top_extensions": [],
+          "top_dirs": []
+        }
+      }
+    },
+    {
+      "id": "FT-02-canonical-facts-and-sha1-12-formula",
+      "spec_refs": ["SPEC-FT-01", "SPEC-FT-03", "SPEC-FT-04"],
+      "function": "collect_files",
+      "description": "Nested files produce normalized POSIX paths, lowercase extensions, '.' for root parent dir, ascending path order, and unprefixed sha1[:12] fact_id without colons.",
+      "setup": {
+        "files": {
+          "README.MD": "hello",
+          ".gitignore": "*.pyc\n",
+          "src/app.py": "print(1)\n",
+          "src/sub/Util.PY": "x = 2\n"
+        }
+      },
+      "kwargs": {},
+      "expect": {
+        "status": "ok",
+        "fact_paths_ordered": [".gitignore", "README.MD", "src/app.py", "src/sub/Util.PY"],
+        "fact_id_formula": "hashlib.sha1(posix_path.encode('utf-8')).hexdigest()[:12]",
+        "fact_id_no_colon": true,
+        "expected_fields": {
+          ".gitignore": {"dir": ".", "ext": "", "is_symlink": false},
+          "README.MD": {"dir": ".", "ext": ".md", "size_bytes": 5, "is_symlink": false},
+          "src/app.py": {"dir": "src", "ext": ".py", "is_symlink": false},
+          "src/sub/Util.PY": {"dir": "src/sub", "ext": ".py", "is_symlink": false}
+        },
+        "pack_totals": {
+          "total_files": 4,
+          "total_dirs": 2,
+          "ignored_dirs_count": 0
+        }
+      }
+    },
+    {
+      "id": "FT-03-default-and-extra-ignore-dirs",
+      "spec_refs": ["SPEC-FT-02", "SPEC-FT-04"],
+      "function": "collect_files",
+      "description": "Default ignore directories (.git, __pycache__, node_modules, dist, build, etc.) and caller-supplied extra_ignores are pruned, excluded from facts and total_dirs, and tallied in ignored_dirs_count.",
+      "setup": {
+        "files": {
+          "main.py": "pass\n",
+          ".git/config": "[core]\n",
+          "node_modules/pkg/index.js": "export {}\n",
+          "src/__pycache__/mod.cpython-311.pyc": "bin",
+          "vendor/lib.py": "pass\n",
+          "src/core.py": "pass\n"
+        }
+      },
+      "kwargs": {
+        "extra_ignores": ["vendor"]
+      },
+      "expect": {
+        "status": "ok",
+        "fact_paths_ordered": ["main.py", "src/core.py"],
+        "pack_totals": {
+          "total_files": 2,
+          "total_dirs": 1,
+          "ignored_dirs_count": 4
+        }
+      }
+    },
+    {
+      "id": "FT-04-symlinks-file-and-dir-not-followed",
+      "spec_refs": ["SPEC-FT-02", "SPEC-FT-03", "SPEC-FT-04"],
+      "function": "collect_files",
+      "description": "Both symlinked files and symlinked directories are emitted as facts with is_symlink=True and size_bytes=0; symlinked file derives lowercase ext from filename while symlinked dir uses ext='' and is never recursed or counted in total_dirs.",
+      "setup": {
+        "files": {
+          "real.py": "x = 1\n",
+          "target_dir/inside.py": "y = 2\n"
+        },
+        "symlinks": {
+          "link_file.PY": "real.py",
+          "link_dir": "target_dir",
+          "broken_link.txt": "does_not_exist.txt"
+        }
+      },
+      "kwargs": {},
+      "expect": {
+        "status": "ok",
+        "fact_paths_ordered": ["broken_link.txt", "link_dir", "link_file.PY", "real.py", "target_dir/inside.py"],
+        "expected_fields": {
+          "link_file.PY": {"dir": ".", "ext": ".py", "size_bytes": 0, "is_symlink": true},
+          "link_dir": {"dir": ".", "ext": "", "size_bytes": 0, "is_symlink": true},
+          "broken_link.txt": {"dir": ".", "ext": ".txt", "size_bytes": 0, "is_symlink": true}
+        },
+        "pack_totals": {
+          "total_files": 5,
+          "total_dirs": 1,
+          "ignored_dirs_count": 0
+        }
+      }
+    },
+    {
+      "id": "FT-05-ignore-before-symlink-precedence",
+      "spec_refs": ["SPEC-FT-02", "SPEC-FT-04"],
+      "function": "collect_files",
+      "description": "KP2a pinned precedence: symlinked directories matching default ignores (node_modules) or extra_ignores (linked_vendor) are pruned and counted in ignored_dirs_count BEFORE checking os.path.islink, so they are NOT emitted as facts.",
+      "setup": {
+        "files": {
+          "app.py": "pass\n"
+        },
+        "external_dirs": ["ext_nm", "ext_vendor"],
+        "symlinks": {
+          "node_modules": "<external>/ext_nm",
+          "linked_vendor": "<external>/ext_vendor"
+        }
+      },
+      "kwargs": {
+        "extra_ignores": ["linked_vendor"]
+      },
+      "expect": {
+        "status": "ok",
+        "fact_paths_ordered": ["app.py"],
+        "pack_totals": {
+          "total_files": 1,
+          "total_dirs": 0,
+          "ignored_dirs_count": 2
+        }
+      }
+    },
+    {
+      "id": "FT-06-pack-top-k-cap-and-tiebreak",
+      "spec_refs": ["SPEC-FT-04"],
+      "function": "collect_files",
+      "description": "When >10 distinct extensions and >10 directories exist, top_extensions and top_dirs are each capped at 10 items sorted by (-count, key) while exact totals remain complete.",
+      "setup": {
+        "generated": "12 directories (d01..d12) with 12 distinct extensions (.e01..e12), with tie counts to verify ascending key tie-breaking."
+      },
+      "kwargs": {},
+      "expect": {
+        "status": "ok",
+        "pack_max_list_len": 10,
+        "pack_max_bytes": 4096,
+        "pack_totals": {
+          "total_files": 12,
+          "total_dirs": 12
+        },
+        "sorted_by_desc_count_asc_key": true
+      }
+    },
+    {
+      "id": "FT-07-pack-byte-budget-deterministic-backoff",
+      "spec_refs": ["SPEC-FT-04"],
+      "function": "collect_files",
+      "description": "Deeply nested long directory paths that would push compact UTF-8 JSON pack over 4096 bytes trigger deterministic tail trimming of top_dirs first, then top_extensions, until <= 4096 bytes while preserving exact totals.",
+      "setup": {
+        "generated": "10 directories each with ~500-byte POSIX relative paths containing files so un-trimmed top_dirs exceeds 4096 bytes."
+      },
+      "kwargs": {},
+      "expect": {
+        "status": "ok",
+        "pack_max_bytes": 4096,
+        "top_dirs_trimmed_before_top_extensions": true,
+        "exact_totals_preserved": true
+      }
+    },
+    {
+      "id": "FT-08-unreadable-entry-partial-status",
+      "spec_refs": ["SPEC-FT-05"],
+      "function": "collect_files",
+      "description": "Unreadable subdirectory (os.walk OSError/PermissionError) or unreadable file stat (os.lstat OSError) does not crash the scan; records {'item': posix_rel, 'reason': summary} in unchecked and sets status='partial'.",
+      "setup": {
+        "files": {
+          "ok.py": "pass\n",
+          "secret/hidden.py": "pass\n"
+        },
+        "fault_injection": "chmod 000 on secret dir or monkeypatched os.walk onerror / os.lstat OSError"
+      },
+      "kwargs": {},
+      "expect": {
+        "status": "partial",
+        "unchecked_non_empty": true,
+        "unchecked_item_keys": ["item", "reason"],
+        "fact_paths_contains": ["ok.py"]
+      }
+    },
+    {
+      "id": "FT-09-invalid-repo-root-missing",
+      "spec_refs": ["SPEC-FT-05"],
+      "function": "collect_files",
+      "description": "Non-existent repo_root path raises ValueError.",
+      "kwargs": {
+        "repo_root": "/nonexistent/path/for/zhiyimap_ft_09"
+      },
+      "raises": "ValueError"
+    },
+    {
+      "id": "FT-10-invalid-repo-root-is-file",
+      "spec_refs": ["SPEC-FT-05"],
+      "function": "collect_files",
+      "description": "repo_root pointing to an existing regular file instead of a directory raises ValueError.",
+      "setup": {
+        "files": {
+          "not_a_dir.txt": "hello"
+        }
+      },
+      "kwargs": {
+        "repo_root": "<tmp>/not_a_dir.txt"
+      },
+      "raises": "ValueError"
+    },
+    {
+      "id": "FT-11-invalid-repo-root-empty-string",
+      "spec_refs": ["SPEC-FT-05"],
+      "function": "collect_files",
+      "description": "Empty or whitespace-only string repo_root raises ValueError.",
+      "kwargs": {
+        "repo_root": "   "
+      },
+      "raises": "ValueError"
+    }
+  ]
+}

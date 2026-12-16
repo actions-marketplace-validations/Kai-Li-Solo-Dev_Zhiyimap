@@ -1,0 +1,40 @@
+{
+  "unit": "files_type",
+  "cases": [
+    {
+      "id": "ACC-FT-01",
+      "kind": "executable",
+      "spec_id": "SPEC-FT-01",
+      "description": "collect_files returns canonical v3 envelope with type='files' and provider='os.walk'.",
+      "command": "pytest tests/test_files_type.py -q"
+    },
+    {
+      "id": "ACC-FT-02",
+      "kind": "executable",
+      "spec_id": "SPEC-FT-02",
+      "description": "Traversal excludes default/extra ignore dirs and records both symlinked files and symlinked dirs without recursing.",
+      "command": "pytest tests/test_files_type.py -q"
+    },
+    {
+      "id": "ACC-FT-03",
+      "kind": "executable",
+      "spec_id": "SPEC-FT-03",
+      "description": "Each fact uses deterministic POSIX paths, unprefixed sha1_12 fact_id (no colon), and ascending path order.",
+      "command": "pytest tests/test_files_type.py -q"
+    },
+    {
+      "id": "ACC-FT-04",
+      "kind": "executable",
+      "spec_id": "SPEC-FT-04",
+      "description": "pack stays <= 4096 bytes with top_extensions/top_dirs <= 10, exact totals, and deterministic tail backoff on long paths.",
+      "command": "pytest tests/test_files_type.py -q"
+    },
+    {
+      "id": "ACC-FT-05",
+      "kind": "executable",
+      "spec_id": "SPEC-FT-05",
+      "description": "Missing/non-dir repo_root raises ValueError; unreadable entries produce status='partial' with unchecked disclosure.",
+      "command": "pytest tests/test_files_type.py -q"
+    }
+  ]
+}

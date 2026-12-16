@@ -1,0 +1,290 @@
+{
+  "unit": "env_vars_type",
+  "spec_version": "v3.0",
+  "target_module": "zhiyimap/types/env_vars_type.py",
+  "properties": [
+    {
+      "id": "PROP-EV-01",
+      "description": "Serialized compact UTF-8 JSON of pack is always <= 4096 bytes and unique_declared_keys / unique_referenced_keys each have <= 10 items."
+    },
+    {
+      "id": "PROP-EV-02",
+      "description": "Every fact_id equals hashlib.sha1(f\"{data['kind']}:{data['name']}:{data['path']}:{data['line']}\".encode('utf-8')).hexdigest()[:12], is 12 lowercase hex chars, and contains no ':' character."
+    },
+    {
+      "id": "PROP-EV-03",
+      "description": "Zero secret values from any .env* file ever appear anywhere in the serialized envelope (facts, pack, or unchecked), facts are sorted ascending by (name, kind, path, line), and files_envelope is never mutated."
+    }
+  ],
+  "cases": [
+    {
+      "id": "EV-01-empty-files-envelope",
+      "spec_refs": ["SPEC-EV-01", "SPEC-EV-04"],
+      "function": "collect_env_vars",
+      "description": "Empty files_envelope returns canonical v3 envelope with exact 6 keys, type='env_vars', provider='python.ast+dotenv', status='ok', empty facts/unchecked, and zeroed pack totals.",
+      "setup": {
+        "files": {}
+      },
+      "expect": {
+        "exact_envelope_keys": ["type", "status", "provider", "unchecked", "pack", "facts"],
+        "type": "env_vars",
+        "status": "ok",
+        "provider": "python.ast+dotenv",
+        "unchecked": [],
+        "facts": [],
+        "pack": {
+          "declared_files_count": 0,
+          "declared_keys_count": 0,
+          "referenced_keys_count": 0,
+          "unique_declared_keys": [],
+          "unique_referenced_keys": []
+        }
+      }
+    },
+    {
+      "id": "EV-02-readonly-no-walk-no-mutation",
+      "spec_refs": ["SPEC-EV-01"],
+      "function": "collect_env_vars",
+      "description": "Consumes files_envelope read-only without re-walking filesystem (unlisted .env and .py files on disk are ignored) and without mutating files_envelope.",
+      "setup": {
+        "files_on_disk": {
+          ".env": "LISTED_KEY=super_secret_1\n",
+          "unlisted.env": "UNLISTED_KEY=super_secret_2\n",
+          "unlisted.py": "import os\nos.getenv('UNLISTED_PY')\n"
+        },
+        "files_envelope_paths": [".env"]
+      },
+      "expect": {
+        "status": "ok",
+        "files_envelope_unchanged": true,
+        "facts_ordered": [
+          {"kind": "declared", "name": "LISTED_KEY", "path": ".env", "line": 1}
+        ],
+        "forbidden_substrings_in_envelope": ["super_secret_1", "super_secret_2", "UNLISTED_KEY", "UNLISTED_PY"]
+      }
+    },
+    {
+      "id": "EV-03-dotenv-declarations-names-only-no-secrets",
+      "spec_refs": ["SPEC-EV-02", "SPEC-EV-04"],
+      "function": "collect_env_vars",
+      "description": "Parses .env and .env.example (comments, blank lines, KEY=VALUE, export KEY=VALUE, malformed lines ignored) emitting declared facts with variable names only and zero secret values anywhere in output.",
+      "setup": {
+        "files": {
+          ".env": "# comment\n\nAPI_TOKEN=sk_live_SECRET_99999\nexport DB_PASS=\"hunter2_secret\"\nNOT_AN_ASSIGNMENT\n123BAD=ignored\n",
+          "deploy/.env.example": "export APP_ENV=staging_val\nREDIS_URL=redis://user:pass@host/0\n"
+        }
+      },
+      "expect": {
+        "status": "ok",
+        "fact_id_formula": "hashlib.sha1(f'{kind}:{name}:{path}:{line}'.encode('utf-8')).hexdigest()[:12]",
+        "fact_id_no_colon": true,
+        "facts_ordered": [
+          {"kind": "declared", "name": "API_TOKEN", "path": ".env", "line": 3},
+          {"kind": "declared", "name": "APP_ENV", "path": "deploy/.env.example", "line": 1},
+          {"kind": "declared", "name": "DB_PASS", "path": ".env", "line": 4},
+          {"kind": "declared", "name": "REDIS_URL", "path": "deploy/.env.example", "line": 2}
+        ],
+        "forbidden_substrings_in_envelope": ["sk_live_SECRET_99999", "hunter2_secret", "staging_val", "redis://user:pass@host/0"],
+        "pack": {
+          "declared_files_count": 2,
+          "declared_keys_count": 4,
+          "referenced_keys_count": 0,
+          "unique_declared_keys": ["API_TOKEN", "APP_ENV", "DB_PASS", "REDIS_URL"],
+          "unique_referenced_keys": []
+        }
+      }
+    },
+    {
+      "id": "EV-04-python-ast-env-references",
+      "spec_refs": ["SPEC-EV-02", "SPEC-EV-04"],
+      "function": "collect_env_vars",
+      "description": "Extracts string-literal keys from os.getenv, os.environ.get, os.environ.pop, and os.environ['KEY'] via Python AST while ignoring dynamic non-literal variables and non-os objects.",
+      "setup": {
+        "files": {
+          "app/config.py": "import os\na = os.getenv('ALPHA_KEY', 'default_a')\nb = os.environ.get('BETA_KEY', 'default_b')\nc = os.environ.pop('GAMMA_KEY', None)\nd = os.environ['DELTA_KEY']\ne = os.getenv(key='EPSILON_KEY')\ndyn = 'DYNAMIC_KEY'\nf = os.getenv(dyn)\ng = other.getenv('IGNORED_KEY')\n"
+        }
+      },
+      "expect": {
+        "status": "ok",
+        "facts_ordered": [
+          {"kind": "referenced", "name": "ALPHA_KEY", "path": "app/config.py", "line": 2},
+          {"kind": "referenced", "name": "BETA_KEY", "path": "app/config.py", "line": 3},
+          {"kind": "referenced", "name": "DELTA_KEY", "path": "app/config.py", "line": 5},
+          {"kind": "referenced", "name": "EPSILON_KEY", "path": "app/config.py", "line": 6},
+          {"kind": "referenced", "name": "GAMMA_KEY", "path": "app/config.py", "line": 4}
+        ],
+        "pack": {
+          "declared_files_count": 0,
+          "declared_keys_count": 0,
+          "referenced_keys_count": 5,
+          "unique_declared_keys": [],
+          "unique_referenced_keys": ["ALPHA_KEY", "BETA_KEY", "DELTA_KEY", "EPSILON_KEY", "GAMMA_KEY"]
+        }
+      }
+    },
+    {
+      "id": "EV-05-mixed-sorting-dedup-and-no-verdicts",
+      "spec_refs": ["SPEC-EV-02", "SPEC-EV-04"],
+      "function": "collect_env_vars",
+      "description": "Combines dotenv declarations and Python references sorted by (name, kind, path, line), deduplicates identical same-line references, and emits zero missing-env or unused-env verdicts.",
+      "setup": {
+        "files": {
+          ".env": "SHARED_KEY=secret_shared\nONLY_DECLARED=secret_only\n",
+          "svc.py": "import os\nx = os.getenv('SHARED_KEY') or os.getenv('SHARED_KEY')\ny = os.environ['ONLY_REFERENCED']\n"
+        }
+      },
+      "expect": {
+        "status": "ok",
+        "facts_ordered": [
+          {"kind": "declared", "name": "ONLY_DECLARED", "path": ".env", "line": 2},
+          {"kind": "referenced", "name": "ONLY_REFERENCED", "path": "svc.py", "line": 3},
+          {"kind": "declared", "name": "SHARED_KEY", "path": ".env", "line": 1},
+          {"kind": "referenced", "name": "SHARED_KEY", "path": "svc.py", "line": 2}
+        ],
+        "forbidden_substrings_in_envelope": ["secret_shared", "secret_only"],
+        "pack_exact_keys": [
+          "declared_files_count",
+          "declared_keys_count",
+          "referenced_keys_count",
+          "unique_declared_keys",
+          "unique_referenced_keys"
+        ]
+      }
+    },
+    {
+      "id": "EV-06-symlinks-and-non-code-skipped",
+      "spec_refs": ["SPEC-EV-02", "SPEC-EV-03"],
+      "function": "collect_env_vars",
+      "description": "Symlink entries (even .env, .py, .c) and non-code files (.md, .json) are skipped without reading or recording in unchecked.",
+      "setup": {
+        "files": {
+          "main.py": "import os\nos.getenv('REAL_KEY')\n",
+          "README.md": "os.getenv('DOC_KEY')\n",
+          "settings.json": "{}\n"
+        },
+        "symlink_entries": [
+          {"path": ".env.link", "ext": ".link", "is_symlink": true},
+          {"path": "link.py", "ext": ".py", "is_symlink": true},
+          {"path": "link.c", "ext": ".c", "is_symlink": true}
+        ]
+      },
+      "expect": {
+        "status": "ok",
+        "unchecked": [],
+        "facts_ordered": [
+          {"kind": "referenced", "name": "REAL_KEY", "path": "main.py", "line": 2}
+        ]
+      }
+    },
+    {
+      "id": "EV-07-non-python-code-no-regex-partial",
+      "spec_refs": ["SPEC-EV-03"],
+      "function": "collect_env_vars",
+      "description": "Non-symlink non-Python code files (.c, .cu, .rs, .ts, .go, .glsl, etc.) are disclosed in unchecked with reason 'no_env_provider:<ext>' without regex parsing; alongside a valid .py/.env file status is 'partial'.",
+      "setup": {
+        "files": {
+          "main.py": "import os\nos.getenv('PY_KEY')\n",
+          "native/helper.c": "const char *v = getenv(\"C_KEY\");\n",
+          "native/kernel.cu": "const char *v = getenv(\"CU_KEY\");\n",
+          "web/app.ts": "const v = process.env.TS_KEY;\n"
+        }
+      },
+      "expect": {
+        "status": "partial",
+        "facts_ordered": [
+          {"kind": "referenced", "name": "PY_KEY", "path": "main.py", "line": 2}
+        ],
+        "unchecked_ordered": [
+          {"item": "native/helper.c", "reason": "no_env_provider:.c"},
+          {"item": "native/kernel.cu", "reason": "no_env_provider:.cu"},
+          {"item": "web/app.ts", "reason": "no_env_provider:.ts"}
+        ]
+      }
+    },
+    {
+      "id": "EV-08-syntax-nul-byte-and-oserror-unavailable",
+      "spec_refs": ["SPEC-EV-02", "SPEC-EV-03"],
+      "function": "collect_env_vars",
+      "description": "Python SyntaxError, NUL-byte ValueError in ast.parse, missing-file OSError, and invalid-UTF-8 .env are recorded in unchecked without crashing; when zero files succeed and unchecked is non-empty, status is 'unavailable'.",
+      "setup": {
+        "files_on_disk": {
+          "broken.py": "def bad(:\n",
+          "nul_byte.py": "b'import os\\x00os.getenv(\"X\")\\n'",
+          ".env.bad": "b'\\xff\\xfeBAD=1\\n'"
+        },
+        "files_envelope_paths": [".env.bad", "broken.py", "missing.py", "nul_byte.py"]
+      },
+      "expect": {
+        "status": "unavailable",
+        "facts": [],
+        "unchecked_items_ordered": [".env.bad", "broken.py", "missing.py", "nul_byte.py"],
+        "pack": {
+          "declared_files_count": 0,
+          "declared_keys_count": 0,
+          "referenced_keys_count": 0,
+          "unique_declared_keys": [],
+          "unique_referenced_keys": []
+        }
+      }
+    },
+    {
+      "id": "EV-09-pack-top-k-and-sorting",
+      "spec_refs": ["SPEC-EV-04"],
+      "function": "collect_env_vars",
+      "description": "When >10 unique declared keys and >10 unique referenced keys exist, unique_declared_keys and unique_referenced_keys are each capped at 10 sorted ascending while exact counts remain complete.",
+      "setup": {
+        "generated": "12 declared keys in .env and 12 referenced keys in app.py"
+      },
+      "expect": {
+        "status": "ok",
+        "pack_max_list_len": 10,
+        "pack_max_bytes": 4096,
+        "pack_totals": {
+          "declared_files_count": 1,
+          "declared_keys_count": 12,
+          "referenced_keys_count": 12
+        },
+        "lists_sorted_ascending": true
+      }
+    },
+    {
+      "id": "EV-10-pack-byte-budget-deterministic-backoff",
+      "spec_refs": ["SPEC-EV-04"],
+      "function": "collect_env_vars",
+      "description": "Long declared and referenced key names exceeding 4096 bytes compact UTF-8 JSON trigger deterministic tail trimming of unique_referenced_keys first, then unique_declared_keys, while preserving exact counts.",
+      "setup": {
+        "generated": "10 declared keys (~350 chars each) in .env and 10 referenced keys (~350 chars each) in app.py so un-trimmed pack exceeds 4096 bytes."
+      },
+      "expect": {
+        "status": "ok",
+        "pack_max_bytes": 4096,
+        "pack_max_list_len": 10,
+        "unique_referenced_keys_trimmed_before_unique_declared_keys": true,
+        "exact_totals_preserved": true
+      }
+    },
+    {
+      "id": "EV-11-invalid-repo-root-raises",
+      "spec_refs": ["SPEC-EV-01"],
+      "function": "collect_env_vars",
+      "description": "Missing, empty, or non-directory repo_root raises ValueError.",
+      "kwargs": {
+        "repo_root": "/nonexistent/path/for/zhiyimap_ev_11"
+      },
+      "raises": "ValueError"
+    },
+    {
+      "id": "EV-12-invalid-files-envelope-raises",
+      "spec_refs": ["SPEC-EV-01"],
+      "function": "collect_env_vars",
+      "description": "Non-dict files_envelope, wrong type (type != 'files'), non-list facts, or malformed fact entry raises ValueError.",
+      "kwargs": {
+        "files_envelope": {
+          "type": "symbols",
+          "facts": []
+        }
+      },
+      "raises": "ValueError"
+    }
+  ]
+}

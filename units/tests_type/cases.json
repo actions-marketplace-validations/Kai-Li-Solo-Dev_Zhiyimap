@@ -1,0 +1,290 @@
+{
+  "unit": "tests_type",
+  "spec_version": "v3.0",
+  "target_module": "zhiyimap/types/tests_type.py",
+  "properties": [
+    {
+      "id": "PROP-TT-01",
+      "description": "Serialized compact UTF-8 JSON of pack is always <= 4096 bytes, top_test_files has <= 10 entries, and total_test_files/total_test_cases match exact fact counts."
+    },
+    {
+      "id": "PROP-TT-02",
+      "description": "Every fact_id is 12 lowercase hex chars without ':', equal to sha1('file:{path}')[:12] for test_file facts and sha1('case:{path}:{qualname}')[:12] for test_case facts."
+    },
+    {
+      "id": "PROP-TT-03",
+      "description": "facts are strictly sorted by (path, kind, line_or_0, qualname_or_empty), unchecked by (item, reason), and neither files_envelope nor symbols_envelope is ever mutated."
+    }
+  ],
+  "cases": [
+    {
+      "id": "TT-01-empty-envelopes-zero-tests-ok",
+      "spec_refs": ["SPEC-TT-01", "SPEC-TT-03", "SPEC-TT-04"],
+      "function": "collect_tests",
+      "description": "Empty files_envelope and symbols_envelope return canonical 6-key v3 envelope with type='tests', provider='top_down:files+symbols', status='ok', empty facts/unchecked, and zeroed pack without mutating inputs.",
+      "setup": {
+        "files_envelope": {
+          "type": "files",
+          "status": "ok",
+          "provider": "os.walk",
+          "unchecked": [],
+          "pack": {},
+          "facts": []
+        },
+        "symbols_envelope": {
+          "type": "symbols",
+          "status": "ok",
+          "provider": "python.ast",
+          "unchecked": [],
+          "pack": {},
+          "facts": []
+        }
+      },
+      "expect": {
+        "exact_envelope_keys": ["type", "status", "provider", "unchecked", "pack", "facts"],
+        "type": "tests",
+        "status": "ok",
+        "provider": "top_down:files+symbols",
+        "unchecked": [],
+        "facts": [],
+        "pack": {
+          "total_test_files": 0,
+          "total_test_cases": 0,
+          "top_test_files": []
+        },
+        "inputs_unmutated": true
+      }
+    },
+    {
+      "id": "TT-02-zero-test-repo-and-excluded-basenames",
+      "spec_refs": ["SPEC-TT-02", "SPEC-TT-03", "SPEC-TT-04"],
+      "function": "collect_tests",
+      "description": "Repo with regular source files plus __init__.py and conftest.py inside tests/ emits zero test_file or test_case facts and returns status='ok'; test_* symbols in non-test files are ignored.",
+      "setup": {
+        "files": [
+          {"path": "src/app.py", "ext": ".py", "is_symlink": false},
+          {"path": "tests/__init__.py", "ext": ".py", "is_symlink": false},
+          {"path": "tests/conftest.py", "ext": ".py", "is_symlink": false},
+          {"path": "test/__init__.py", "ext": ".py", "is_symlink": false},
+          {"path": "test/conftest.py", "ext": ".py", "is_symlink": false},
+          {"path": "README.md", "ext": ".md", "is_symlink": false}
+        ],
+        "symbols": [
+          {"path": "src/app.py", "name": "test_helper_in_src", "qualname": "test_helper_in_src", "kind": "function", "line": 1},
+          {"path": "tests/conftest.py", "name": "test_fixture_fn", "qualname": "test_fixture_fn", "kind": "function", "line": 3}
+        ]
+      },
+      "expect": {
+        "status": "ok",
+        "unchecked": [],
+        "facts": [],
+        "pack": {
+          "total_test_files": 0,
+          "total_test_cases": 0,
+          "top_test_files": []
+        }
+      }
+    },
+    {
+      "id": "TT-03-python-test-files-and-test-cases-classification",
+      "spec_refs": ["SPEC-TT-02", "SPEC-TT-04"],
+      "function": "collect_tests",
+      "description": "Classifies test_*.py, *_test.py, *.test.py, *.spec.py, and .py files under tests/ or test/ segments; extracts function, async_function, method, and async_method symbols starting with test_ while ignoring class and non-test symbols; emits deterministic sha1_12 fact_ids and sorting.",
+      "setup": {
+        "files": [
+          {"path": "tests/test_alpha.py", "ext": ".py", "is_symlink": false},
+          {"path": "pkg/beta_test.py", "ext": ".py", "is_symlink": false},
+          {"path": "pkg/gamma.test.py", "ext": ".py", "is_symlink": false},
+          {"path": "pkg/delta.spec.py", "ext": ".py", "is_symlink": false},
+          {"path": "test/sub/helpers.py", "ext": ".py", "is_symlink": false}
+        ],
+        "symbols": [
+          {"path": "tests/test_alpha.py", "name": "test_sync", "qualname": "test_sync", "kind": "function", "line": 4},
+          {"path": "tests/test_alpha.py", "name": "test_async", "qualname": "test_async", "kind": "async_function", "line": 8},
+          {"path": "tests/test_alpha.py", "name": "TestSuite", "qualname": "TestSuite", "kind": "class", "line": 12},
+          {"path": "tests/test_alpha.py", "name": "test_method", "qualname": "TestSuite.test_method", "kind": "method", "line": 13},
+          {"path": "tests/test_alpha.py", "name": "test_async_method", "qualname": "TestSuite.test_async_method", "kind": "async_method", "line": 17},
+          {"path": "tests/test_alpha.py", "name": "helper", "qualname": "helper", "kind": "function", "line": 1},
+          {"path": "pkg/beta_test.py", "name": "test_beta", "qualname": "test_beta", "kind": "function", "line": 2}
+        ]
+      },
+      "expect": {
+        "status": "ok",
+        "unchecked": [],
+        "fact_id_formulas": {
+          "test_file": "hashlib.sha1(f'file:{path}'.encode('utf-8')).hexdigest()[:12]",
+          "test_case": "hashlib.sha1(f'case:{path}:{qualname}'.encode('utf-8')).hexdigest()[:12]"
+        },
+        "fact_id_no_colon": true,
+        "sorted_by": "(path, kind, line_or_0, qualname_or_empty)",
+        "pack": {
+          "total_test_files": 5,
+          "total_test_cases": 5,
+          "top_test_files": [
+            ["tests/test_alpha.py", 4],
+            ["pkg/beta_test.py", 1],
+            ["pkg/delta.spec.py", 0],
+            ["pkg/gamma.test.py", 0],
+            ["test/sub/helpers.py", 0]
+          ]
+        }
+      }
+    },
+    {
+      "id": "TT-04-non-python-test-files-unchecked-partial",
+      "spec_refs": ["SPEC-TT-02", "SPEC-TT-03", "SPEC-TT-04"],
+      "function": "collect_tests",
+      "description": "Non-Python test files (*_test.go, *.test.ts, *.spec.js) are never regex-parsed; each emits a test_file fact with test_case_count=0 and records {'item': path, 'reason': 'no_test_symbol_provider:<ext>'} in unchecked, setting status='partial'.",
+      "setup": {
+        "files": [
+          {"path": "tests/test_py.py", "ext": ".py", "is_symlink": false},
+          {"path": "cmd/worker_test.go", "ext": ".go", "is_symlink": false},
+          {"path": "web/app.test.ts", "ext": ".ts", "is_symlink": false},
+          {"path": "web/ui.spec.js", "ext": ".js", "is_symlink": false},
+          {"path": "tests/fixture.json", "ext": ".json", "is_symlink": false}
+        ],
+        "symbols": [
+          {"path": "tests/test_py.py", "name": "test_one", "qualname": "test_one", "kind": "function", "line": 1}
+        ]
+      },
+      "expect": {
+        "status": "partial",
+        "unchecked_ordered": [
+          {"item": "cmd/worker_test.go", "reason": "no_test_symbol_provider:.go"},
+          {"item": "web/app.test.ts", "reason": "no_test_symbol_provider:.ts"},
+          {"item": "web/ui.spec.js", "reason": "no_test_symbol_provider:.js"}
+        ],
+        "pack": {
+          "total_test_files": 4,
+          "total_test_cases": 1,
+          "top_test_files": [
+            ["tests/test_py.py", 1],
+            ["cmd/worker_test.go", 0],
+            ["web/app.test.ts", 0],
+            ["web/ui.spec.js", 0]
+          ]
+        }
+      }
+    },
+    {
+      "id": "TT-05-only-non-python-test-files-partial",
+      "spec_refs": ["SPEC-TT-03", "SPEC-TT-04"],
+      "function": "collect_tests",
+      "description": "When all classified test files are non-Python, status is 'partial' because len(unchecked) > 0, total_test_files counts them, and total_test_cases is 0.",
+      "setup": {
+        "files": [
+          {"path": "pkg/parser_test.rs", "ext": ".rs", "is_symlink": false}
+        ],
+        "symbols": []
+      },
+      "expect": {
+        "status": "partial",
+        "unchecked_ordered": [
+          {"item": "pkg/parser_test.rs", "reason": "no_test_symbol_provider:.rs"}
+        ],
+        "pack": {
+          "total_test_files": 1,
+          "total_test_cases": 0,
+          "top_test_files": [["pkg/parser_test.rs", 0]]
+        }
+      }
+    },
+    {
+      "id": "TT-06-symlinks-skipped-completely",
+      "spec_refs": ["SPEC-TT-02", "SPEC-TT-03"],
+      "function": "collect_tests",
+      "description": "Entries in files_envelope with is_symlink=True (both .py and non-Python test files) are skipped completely and emit neither facts nor unchecked entries.",
+      "setup": {
+        "files": [
+          {"path": "tests/test_real.py", "ext": ".py", "is_symlink": false},
+          {"path": "tests/test_link.py", "ext": ".py", "is_symlink": true},
+          {"path": "web/link.spec.ts", "ext": ".ts", "is_symlink": true}
+        ],
+        "symbols": [
+          {"path": "tests/test_real.py", "name": "test_ok", "qualname": "test_ok", "kind": "function", "line": 1},
+          {"path": "tests/test_link.py", "name": "test_should_skip", "qualname": "test_should_skip", "kind": "function", "line": 1}
+        ]
+      },
+      "expect": {
+        "status": "ok",
+        "unchecked": [],
+        "pack": {
+          "total_test_files": 1,
+          "total_test_cases": 1,
+          "top_test_files": [["tests/test_real.py", 1]]
+        }
+      }
+    },
+    {
+      "id": "TT-07-pack-top-k-cap-and-byte-budget-backoff",
+      "spec_refs": ["SPEC-TT-04"],
+      "function": "collect_tests",
+      "description": "With >10 test files having very long POSIX paths (~500 bytes each), top_test_files is capped at <= 10 and deterministically tail-trimmed until compact UTF-8 JSON <= 4096 bytes while preserving exact total_test_files and total_test_cases.",
+      "setup": {
+        "generated": "12 Python test files with ~500-byte POSIX paths and descending test_case counts so 10-item top_test_files exceeds 4096 bytes."
+      },
+      "expect": {
+        "status": "ok",
+        "pack_max_list_len": 10,
+        "pack_max_bytes": 4096,
+        "exact_totals_preserved": true,
+        "top_test_files_strictly_trimmed_from_tail": true
+      }
+    },
+    {
+      "id": "TT-08-zero-filesystem-io-with-nonexistent-paths",
+      "spec_refs": ["SPEC-TT-01"],
+      "function": "collect_tests",
+      "description": "collect_tests succeeds purely in-memory on synthetic POSIX paths that do not exist anywhere on disk, proving zero filesystem I/O.",
+      "setup": {
+        "files": [
+          {"path": "nonexistent_dir_xyz/tests/test_virtual.py", "ext": ".py", "is_symlink": false}
+        ],
+        "symbols": [
+          {"path": "nonexistent_dir_xyz/tests/test_virtual.py", "name": "test_virtual_case", "qualname": "test_virtual_case", "kind": "function", "line": 5}
+        ]
+      },
+      "expect": {
+        "status": "ok",
+        "pack": {
+          "total_test_files": 1,
+          "total_test_cases": 1,
+          "top_test_files": [["nonexistent_dir_xyz/tests/test_virtual.py", 1]]
+        }
+      }
+    },
+    {
+      "id": "TT-09-invalid-files-envelope-raises",
+      "spec_refs": ["SPEC-TT-01"],
+      "function": "collect_tests",
+      "description": "Non-dict files_envelope, wrong files_envelope['type'] (e.g. 'symbols'), or non-list facts raises ValueError.",
+      "kwargs": {
+        "files_envelope": {"type": "symbols", "facts": []},
+        "symbols_envelope": {"type": "symbols", "facts": []}
+      },
+      "raises": "ValueError"
+    },
+    {
+      "id": "TT-10-invalid-symbols-envelope-raises",
+      "spec_refs": ["SPEC-TT-01"],
+      "function": "collect_tests",
+      "description": "Non-dict symbols_envelope, wrong symbols_envelope['type'] (e.g. 'files'), or non-list facts raises ValueError.",
+      "kwargs": {
+        "files_envelope": {"type": "files", "facts": []},
+        "symbols_envelope": {"type": "files", "facts": []}
+      },
+      "raises": "ValueError"
+    },
+    {
+      "id": "TT-11-malformed-fact-entry-raises",
+      "spec_refs": ["SPEC-TT-01"],
+      "function": "collect_tests",
+      "description": "A fact entry missing dict 'data' or non-empty str 'path' in either files_envelope or symbols_envelope raises ValueError.",
+      "kwargs": {
+        "files_envelope": {"type": "files", "facts": [{"data": {"path": ""}}]},
+        "symbols_envelope": {"type": "symbols", "facts": []}
+      },
+      "raises": "ValueError"
+    }
+  ]
+}

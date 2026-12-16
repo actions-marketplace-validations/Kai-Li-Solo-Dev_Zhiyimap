@@ -1,0 +1,21 @@
+# Unit Spec: `catalog_query_core` (v3.0 — KP1)
+
+- **Unit**: `catalog_query_core` (Layer 2 — Two-Level Query Index: Wider Packs + Specific Drill-Up)
+- **Target Module**: `zhiyimap/core/catalog_query_core.py`
+- **Language**: Python 3.11+ (stdlib only, zero I/O)
+- **Dependencies**: None
+- **Complexity Ceiling**: `CC <= 6` per function (hard cap `<= 10`)
+
+## Goal
+Implement Zhiyimap v3's two-level downstream query interface over a `schema_version: "3.0"` catalog: (1) wider-zone `packs` view across all registered Types, (2) specific drill-up `get` / `search` into 1..N Types' `facts` with clean empty-Type handling and close-match typo errors, and (3) pure reverse-edge `importers` lookup over `imports` facts.
+
+## Numbered Requirements
+- **SPEC-CQC-01 (Wider-Zone `list_packs`)**: `list_packs(catalog: dict[str, object]) -> dict[str, object]` MUST validate the v3 catalog structure (`schema_version == "3.0"`, `types` dict). When `registered_types` is present, fail closed (`ValueError`) unless it is a list/tuple of unique non-empty strings whose set equals `set(types.keys())`; when absent, use `sorted(types.keys())`. Return `{"schema_version": "3.0", "type_count": <int>, "packs": [...]}` where each entry is `{"type": <type_id>, "status": <status>, "provider": <provider>, "unchecked": <list>, "pack": <dict>, "fact_count": <len(facts)>}` in that deterministic order. Every registered Type is included even when `fact_count == 0`.
+- **SPEC-CQC-02 (Specific Drill-Up `query_facts`)**: `query_facts(catalog: dict[str, object], types: tuple[str, ...] | list[str], *, path_prefix: str | None = None, query: str | None = None, limit: int = 50) -> dict[str, object]` MUST validate the v3 catalog structure, `types` (non-empty sequence of non-empty strings), `path_prefix` (`None` or non-empty string), `query` (`None` or non-empty string, case-insensitive substring match across `fact_id`, `source_ref`, and compact JSON of `data`), and `limit` (positive `int`, `bool` rejected). `path_prefix` matches `source_ref` after POSIX normalization (converting `\` to `/`, stripping leading `./` and trailing `/`): a fact matches iff normalized `source_ref == norm_prefix` or starts with `norm_prefix + "/"`. Deduplicate `types` preserving caller order; within each requested Type, sort matched facts deterministically by `fact_id` ascending before slicing to `limit`. Return `{"types": [...], "path_prefix": ..., "query": ..., "total_matched": <int>, "returned": <int>, "truncated": <bool>, "facts": [...]}` with each matched fact carrying its parent `"type"` tag alongside `fact_id`, `source_ref`, and `data`.
+- **SPEC-CQC-03 (Clean Empty-Type Handling & Close-Match Typo Errors)**: A registered Type whose `facts` list is empty (`[]`) MUST succeed cleanly with `total_matched: 0, returned: 0, truncated: false, facts: []` (never raise). Only genuinely unknown/typo Type keys MUST fail closed with `ValueError` prefixed `"unknown type key: <key!r>"`, appending up to 3 close matches via `difflib.get_close_matches(key, sorted(types_map.keys()), n=3, cutoff=0.5)` when present, plus a hint to run `'zhiyimap packs'`.
+- **SPEC-CQC-04 (Pure Reverse-Edge `find_importers`)**: `find_importers(catalog: dict[str, object], target: str, *, limit: int = 50) -> dict[str, object]` MUST validate the v3 catalog structure, non-empty string `target`, and positive non-bool `int` `limit`. Inspect `catalog["types"]["imports"]["facts"]` (returning `{"target": <target>, "total_matched": 0, "returned": 0, "truncated": false, "importers": []}` cleanly if `"imports"` is absent or has `facts == []`). Match facts where `data.get("target") == target` OR (`isinstance(data.get("imports"), (list, tuple))` and `target in data["imports"]`), sorted deterministically by `fact_id` ascending before applying `limit`, returning `{"target": <target>, "total_matched": <int>, "returned": <int>, "truncated": <bool>, "importers": [{"type": "imports", "fact_id": ..., "source_ref": ..., "data": ...}]}`.
+
+## Boundaries & Non-Goals
+- Pure Python 3.11+ stdlib only; zero filesystem, subprocess, or network I/O.
+- Does NOT synthesize cross-type conclusions, severity scores, or risk verdicts.
+- Does NOT mutate the input `catalog` or silently modify any Type's `pack` or `facts`.

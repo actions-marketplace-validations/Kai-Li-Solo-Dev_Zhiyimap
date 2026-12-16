@@ -1,0 +1,33 @@
+{
+  "unit": "catalog_query_core",
+  "cases": [
+    {
+      "id": "ACC-CQC-01",
+      "kind": "executable",
+      "spec_id": "SPEC-CQC-01",
+      "description": "list_packs validates v3 catalog/registered_types consistency and returns every Type's status, provider, unchecked, pack, and fact_count.",
+      "command": "pytest tests/test_catalog_query_core.py -q"
+    },
+    {
+      "id": "ACC-CQC-02",
+      "kind": "executable",
+      "spec_id": "SPEC-CQC-02",
+      "description": "query_facts drills up into 1..N types with POSIX segment path_prefix, case-insensitive query, deterministic ordering, and positive non-bool limit.",
+      "command": "pytest tests/test_catalog_query_core.py -q"
+    },
+    {
+      "id": "ACC-CQC-03",
+      "kind": "executable",
+      "spec_id": "SPEC-CQC-03",
+      "description": "Registered-but-empty Type returns facts=[] cleanly; unknown Type raises ValueError with close matches and 'zhiyimap packs' hint.",
+      "command": "pytest tests/test_catalog_query_core.py -q"
+    },
+    {
+      "id": "ACC-CQC-04",
+      "kind": "executable",
+      "spec_id": "SPEC-CQC-04",
+      "description": "find_importers validates catalog/target/limit, performs pure reverse-edge lookup over imports facts, and returns exact payload schema cleanly.",
+      "command": "pytest tests/test_catalog_query_core.py -q"
+    }
+  ]
+}
